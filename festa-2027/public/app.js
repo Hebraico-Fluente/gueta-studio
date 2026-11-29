@@ -74,8 +74,6 @@ function pintarGeral() {
   const g = E.convidado, f = E.fase;
   $('#fase-selo').textContent = { antes: 'Contagem regressiva', durante: 'A festa é agora', depois: 'Memórias' }[f];
   $('#ola').textContent = g.nome && g.nome !== 'Convidado' ? `Olá, ${g.nome.split(' ')[0]}` : 'Você está convidado';
-  const fn = $('#form-nome'); fn.hidden = g.nome !== 'Convidado' || g.papel === 'admin';
-  fn.onsubmit = (e) => { e.preventDefault(); enviar(fn, async () => { await api('/api/nome', { method: 'POST', body: { nome: fn.nome.value } }); E = await api('/api/estado'); fn.hidden = true; pintarGeral(); ligarNomes(); }); };
   $('#nome-aniv').textContent = E.aniversariante; $('#idade-aniv').textContent = E.idade ? `${E.idade} anos` : '';
   $('#boas-vindas').textContent = E.boas_vindas;
   if (E.foto) { $('#foto-aniv').src = E.foto; $('#foto-aniv').alt = 'Foto de ' + E.aniversariante; $('#foto-aniv').hidden = false; $('#foto-inicial').hidden = true; }
@@ -129,7 +127,7 @@ function ligarFormularios() {
       Object.assign(g, { status: fr.status.value, nome: fr.nome.value });
       msgForm(fr, { sim: 'Presença confirmada! Que alegria.', talvez: 'Anotado. Quando souber, é só voltar aqui.', nao: 'Obrigado por avisar. Vamos sentir sua falta.' }[fr.status.value]);
       if (fr.status.value === 'sim') { confete($('#confete')); ceuFx.explodir(); }
-      E = await api('/api/estado'); pintarContadores(); carregarConfirmados();
+      E = await api('/api/estado'); $('#ola').textContent = `Olá, ${E.convidado.nome.split(' ')[0]}`; if (E.recursos.quiz) carregarQuiz(); pintarContadores(); carregarConfirmados();
     }); };
 
   // jantar
@@ -164,7 +162,6 @@ function ligarFormularios() {
 const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function limparPrato() { const f = $('#form-prato'); f.reset(); f.id.value = ''; f.quem.value = E.convidado.nome || ''; $('#cancelar-prato').hidden = true; $('.campo-foto', f).hidden = false; $('.aviso-repetido', f).hidden = true; $('#caixa-prato').open = false; msgForm(f, ''); }
 
-function ligarNomes() { const n = E.convidado.nome; $('#form-rsvp').nome.value = n; $('#form-prato').quem.value = n; $('#form-mensagem').autor.value = n; }
 // ───── RSVP
 async function carregarConfirmados() {
   const l = await api('/api/confirmados').catch(() => []);
@@ -198,6 +195,7 @@ async function carregarPratos() {
 let quiz = null, respostas = {}, atual = 0;
 async function carregarQuiz() {
   quiz = await api('/api/quiz'); const a = $('#quiz-area'); const t = quiz.tentativa;
+  if (E.convidado.nome === 'Convidado' && !t && quiz.estado === 'aberto') { a.innerHTML = '<p class="lead">O quiz está aberto!</p><p class="sub">Para jogar, confirme sua presença com o seu nome. É com ele que você aparece no ranking.</p><a class="btn ouro" href="#rsvp">Ir para a confirmação</a>'; carregarRanking(); return; }
   if (quiz.estado === 'fechado' && !t) a.innerHTML = `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir a competição, você terá <b>uma tentativa oficial</b>. Quem acertar mais (e mais rápido, em caso de empate) ganha: <b>${esc(quiz.brinde)}</b>.</p>`;
   else if (t?.terminada || quiz.revelado || (quiz.estado === 'encerrado')) {
     a.innerHTML = t?.terminada ? `<p class="lead">Tentativa enviada!</p><p class="sub">${quiz.revelado ? `Você fez <b>${t.pontos}</b> pontos.` : 'A pontuação e as respostas certas aparecem quando o vencedor for revelado.'}</p>` : `<p class="lead">O quiz foi encerrado.</p>`;
@@ -311,40 +309,10 @@ async function carregarFotos() {
 }
 
 // ───── diversão
-const POSITIVAS = ['Que 2027 seja leve onde 2026 pesou.', 'Você merece tudo de bonito que está por vir.', 'Novo ano, nova coragem.', 'Que não faltem motivos para brindar.', 'O melhor ainda está por vir, e você vai estar lá.', 'Que cada dia de 2027 tenha um pouquinho de festa.', 'Que os seus planos encontrem portas abertas.'];
 async function carregarDiversao() {
-  const r = E.recursos, el = $('#diversao-area'); const blocos = [];
-  if (r.previsoes) blocos.push(`<div class="vidro"><h3>Sua previsão para 2027</h3><p class="previsao">Veja o que a astrologia diz para o seu signo no ano que vem.</p><a class="btn" href="https://www.personare.com.br/conteudo/horoscopo-do-ano-m350770" target="_blank" rel="noopener noreferrer">Ver o horóscopo de 2027 no Personare</a><p class="sub fonte">Abre o site do Personare, em outra aba.</p></div>`);
-  if (r.gerador) blocos.push(`<div class="vidro"><h3>Mensagem para o novo ano</h3><p class="previsao" id="positiva"></p><div class="botoes"><button class="btn" id="gerar">Gerar</button><button class="btn" id="compartilhar">Compartilhar</button></div></div>`);
-  if (r.brinde) blocos.push(`<div class="vidro centro" style="margin:0"><h3>Brinde virtual</h3><p class="sub">Brindes feitos: <b id="n-brindes">0</b>. Eles aparecem na TV da festa!</p><button class="btn ouro grande" id="brindar">Tim-tim!</button></div>`);
-  if (r.cartao) blocos.push(`<div class="vidro"><h3>Seu cartão de participação</h3><p class="sub">Um cartão com o seu nome para guardar ou postar.</p><button class="btn" id="gerar-cartao">Criar meu cartão</button><canvas class="cartao-pessoal" id="cartao-pessoal" width="1080" height="1350" hidden></canvas></div>`);
-  if (el.dataset.feito) { atualizarEnquetes(); return; } el.dataset.feito = 1; el.innerHTML = blocos.join('');
-  if (r.gerador) { const g = () => { $('#positiva').textContent = POSITIVAS[(Math.random() * POSITIVAS.length) | 0]; }; g(); $('#gerar').onclick = g;
-    $('#compartilhar').onclick = async () => { const t = $('#positiva').textContent; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copiado!'); } } catch {} }; }
-  if (r.brinde) $('#brindar').onclick = async () => { try { await api('/api/brinde', { method: 'POST' }); confete($('#confete'), 1200); toast('Tim-tim!'); atualizarEnquetes(); } catch (e) { toast(e.message); } };
-  if (r.cartao) $('#gerar-cartao').onclick = cartaoPessoal;
-  atualizarEnquetes();
+  const el = $('#diversao-area'); if (el.dataset.feito) return; el.dataset.feito = 1;
+  el.innerHTML = `<div class="vidro"><h3>Sua previsão para 2027</h3><p class="previsao">Veja o que a astrologia diz para o seu signo no ano que vem.</p><a class="btn" href="https://www.personare.com.br/conteudo/horoscopo-do-ano-m350770" target="_blank" rel="noopener noreferrer">Ver o horóscopo de 2027 no Personare</a><p class="sub fonte">Abre o site do Personare, em outra aba.</p></div>`;
 }
-async function atualizarEnquetes() {
-  if (!E.recursos.brinde) return;
-  const d = await api('/api/enquetes').catch(() => null); if (!d || !$('#n-brindes')) return;
-  $('#n-brindes').textContent = d.brindes;
-}
-function cartaoPessoal() {
-  const c = $('#cartao-pessoal'), x = c.getContext('2d'); c.hidden = false;
-  const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#1b1630'); g.addColorStop(1, '#050508'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  for (let i = 0; i < 220; i++) { x.globalAlpha = Math.random() * .8; x.fillStyle = '#fff6dc'; x.beginPath(); x.arc(Math.random() * 1080, Math.random() * 1350, Math.random() * 2.2, 0, 6.28); x.fill(); }
-  x.globalAlpha = 1; x.strokeStyle = '#d9b56b'; x.lineWidth = 3; x.strokeRect(50, 50, 980, 1250);
-  x.textAlign = 'center'; x.fillStyle = '#d9b56b'; x.font = '600 34px system-ui, sans-serif'; x.fillText('EU ESTAVA LÁ', 540, 250);
-  x.fillStyle = '#fbf8f1'; x.font = 'italic 110px Georgia, serif'; x.fillText(E.convidado.nome.split(' ')[0], 540, 520);
-  x.font = 'italic 54px Georgia, serif'; x.fillStyle = '#f3e6c9'; x.fillText('na virada para', 540, 650);
-  x.fillStyle = '#f4dc9f'; x.font = '200px Georgia, serif'; x.fillText('2027', 540, 880);
-  x.font = '40px system-ui, sans-serif'; x.fillStyle = '#a8a294'; x.fillText(`Aniversário de ${E.aniversariante}`, 540, 1050); x.fillText('31.12.2026 → 01.01.2027', 540, 1110);
-  c.toBlob(async (b) => { const arq = new File([b], 'meu-cartao-2027.png', { type: 'image/png' });
-    if (navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq], title: 'Eu estava lá' }); return; } catch {} }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = arq.name; a.click(); });
-}
-
 // ───── easter eggs
 function ovos() {
   let n = 0; $('#ovo').onclick = () => { if (++n === 3) { n = 0; toast('Você achou um segredo! 1 de 3'); confete($('#confete')); } };

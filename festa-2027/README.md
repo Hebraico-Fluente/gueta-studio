@@ -3,7 +3,7 @@
 Convite interativo, central da festa e álbum de memórias. Worker da Cloudflare + D1 (banco) + R2 (fotos e backups) + Cron (lembretes e backup diário). Sem framework no navegador: HTML, CSS e JavaScript puros, para abrir rápido até em celular simples.
 
 ## Como funciona
-- **Convidado:** abre o endereço e já entra (acesso aberto): o site cria um convidado anônimo e só pergunta o nome. Sem e-mail em lugar nenhum. A chave "Abrir para todos" (painel → Evento) volta ao modo só com link individual (`/?c=...`).
+- **Convidado:** abre o endereço e já entra ("Você está convidado"); o nome é informado na confirmação de presença. Sem e-mail em lugar nenhum. Opcional: desmarcar "Abrir para todos" (painel → Evento) passa a exigir o link pessoal gerado na aba Convidados (`/?c=...`).
 - **Administrador:** `/admin.html`, senha no segredo `ADMIN_PASSWORD`, sessão de 12 h assinada com `SESSION_SECRET`.
 - **TV / projetor:** painel → Convidados → "Gerar link da TV". Abra o link na TV e toque em "Tela cheia".
 - **Fases:** antes / durante / depois mudam sozinhas pelos horários de início e fim (Brasília); o painel pode forçar uma fase.

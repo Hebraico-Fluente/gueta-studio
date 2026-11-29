@@ -25,11 +25,11 @@ await bia('POST', '/api/entrar', { token: tok(cr.j.criados[1].link) });
 ok((await anon('POST', '/api/entrar', { token: 'falso' })).s === 404, 'token falso recusado');
 ok((await anon('GET', '/api/estado')).j.endereco === undefined, 'visitante sem convite não vê o endereço');
 ok((await anon('GET', '/api/pratos')).s === 401, 'visitante não lê o jantar');
-// Acesso aberto: entra direto, sem link
+// Acesso aberto (padrão): entra direto, sem link
 const livre = cliente();
 ok((await livre('POST', '/api/entrar', { auto: true })).s === 200, 'acesso aberto cria convidado na primeira visita');
 ok((await livre('GET', '/api/estado')).j.endereco !== undefined, 'convidado automático vê o convite completo');
-ok((await livre('POST', '/api/nome', { nome: 'Dani Livre' })).s === 200 && (await livre('GET', '/api/estado')).j.convidado.nome === 'Dani Livre', 'convidado automático informa o nome');
+ok((await livre('POST', '/api/rsvp', { status: 'sim', nome: 'Dani Livre' })).s === 200 && (await livre('GET', '/api/estado')).j.convidado.nome === 'Dani Livre', 'o convidado automático informa o nome na confirmação de presença');
 await adm('PUT', '/api/admin/config', { acesso_aberto: '0' });
 ok((await cliente()('POST', '/api/entrar', { auto: true })).s === 403, 'modo só-com-link recusa entrada automática');
 await adm('PUT', '/api/admin/config', { acesso_aberto: '1' });
@@ -77,6 +77,9 @@ ok((await ana('GET', '/api/mensagens')).j.find((m) => m.id === pub.id).reacoes[0
 await adm('POST', '/api/admin/quiz/zerar');
 ok((await ana('POST', '/api/quiz/iniciar')).s === 409, 'quiz fechado não começa');
 await adm('PUT', '/api/admin/config', { quiz_estado: 'aberto' });
+const semNome = cliente(); await semNome('POST', '/api/entrar', { auto: true });
+const rn = await semNome('POST', '/api/quiz/iniciar');
+ok(rn.s === 409 && /Confirme sua presença/.test(rn.j.erro), 'quiz aberto pede a confirmação com nome a quem entrou sem nome');
 const q = (await ana('GET', '/api/quiz')).j;
 ok(q.perguntas.length > 0 && q.perguntas.every((x) => x.correta === undefined), 'respostas certas não vão ao navegador');
 await ana('POST', '/api/quiz/iniciar');
