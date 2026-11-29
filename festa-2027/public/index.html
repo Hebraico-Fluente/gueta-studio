@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#07070c">
+<title>Uma noite. Dois motivos para celebrar.</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="preload" href="/fonts/cormorant-garamond-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- Abertura cinematográfica -->
+<div id="abertura" class="abertura" role="dialog" aria-label="Abertura do convite">
+  <div class="abertura-in">
+    <p class="sobre">31 · 12 · 2026 <span aria-hidden="true">→</span> 01 · 01 · 2027</p>
+    <h1 class="titulo-abertura"><span>Uma noite.</span><span>Dois motivos</span><span>para celebrar.</span></h1>
+    <button class="btn ouro" id="abrir-convite">Abrir o convite</button>
+  </div>
+</div>
+
+<header class="topo">
+  <a href="#inicio" class="marca">2027<span>✦</span></a>
+  <span id="fase-selo" class="selo"></span>
+</header>
+
+<main id="conteudo">
+  <!-- Sem convite -->
+  <section id="sem-convite" class="secao" hidden>
+    <div class="vidro centro">
+      <h2>Este convite é pessoal</h2>
+      <p>Abra o link que você recebeu do aniversariante. Ele já vem com o seu nome.</p>
+      <form id="form-codigo" class="form" hidden>
+        <p>Recebeu um código da festa? Entre com ele:</p>
+        <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
+        <label>Código da festa <input name="codigo" required maxlength="40" autocapitalize="characters"></label>
+        <button class="btn ouro">Entrar</button>
+      </form>
+      <details class="mt">
+        <summary>Perdi o meu link</summary>
+        <form id="form-recuperar" class="form">
+          <label>E-mail informado na confirmação <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+          <button class="btn">Receber meu link</button>
+        </form>
+      </details>
+      <details class="mt">
+        <summary>Abrir minha cápsula com o código de recuperação</summary>
+        <form id="form-cap-codigo" class="form">
+          <label>Código de recuperação <input name="codigo" required maxlength="20" autocapitalize="characters"></label>
+          <button class="btn">Abrir cápsula</button>
+        </form>
+        <div id="cap-codigo-saida"></div>
+      </details>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+  <!-- Início -->
+  <section id="inicio" class="secao hero">
+    <div class="hero-foto"><img id="foto-aniv" alt="" hidden><span id="foto-inicial" aria-hidden="true">✦</span></div>
+    <p class="sobre" id="ola"></p>
+    <h2 class="titulo-grande"><span id="nome-aniv"></span><em id="idade-aniv"></em></h2>
+    <p class="lead" id="boas-vindas"></p>
+    <p class="data-hero" id="data-hero"></p>
+
+    <div class="contadores">
+      <div class="vidro contador" id="cont-festa"><p class="rot">Para a festa começar</p><div class="relogio"></div></div>
+      <div class="vidro contador" id="cont-ano"><p class="rot">Para a chegada de 2027</p><div class="relogio"></div></div>
+    </div>
+
+    <div class="acoes" id="acoes-hero">
+      <a class="btn ouro grande" href="#rsvp" data-status="sim">Eu vou!</a>
+      <a class="btn fantasma" href="#rsvp" data-status="nao">Infelizmente, não poderei ir</a>
+    </div>
+    <p class="contagem-pessoas"><b id="n-confirmados">0</b> pessoas já confirmaram</p>
+  </section>
+
+  <section id="depois" class="secao" hidden>
+    <div class="vidro centro">
+      <h2 class="dourado">Obrigado por fazer parte desta noite</h2>
+      <p class="lead">A festa acabou, as memórias ficaram. Aqui estão o álbum, as mensagens e o resultado do quiz.</p>
+      <div class="vidro contador interno" id="cont-capsula-depois"><p class="rot">Para as cápsulas abrirem</p><div class="relogio"></div></div>
+    </div>
+  </section>
+
+  <!-- RSVP -->
+  <section id="rsvp" class="secao" data-recurso="rsvp">
+    <h2 class="titulo-secao"><small>01</small> Você vem?</h2>
+    <p class="sub">Mesmo se não puder vir, responda: isso ajuda muito a organizar comida, bebida e espaço. Você pode mudar a resposta quando quiser.</p>
+    <form id="form-rsvp" class="vidro form" novalidate>
+      <fieldset class="escolha-status">
+        <legend>Sua resposta</legend>
+        <label class="pilula"><input type="radio" name="status" value="sim"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-.6 6a3.4 3.4 0 0 1-6.8 0zM12 12.4V20M8.5 20h7"/></svg>Presença confirmada</span></label>
+        <label class="pilula"><input type="radio" name="status" value="talvez"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.1"/></svg>Ainda não sei</span></label>
+        <label class="pilula"><input type="radio" name="status" value="nao"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Não poderei comparecer</span></label>
+      </fieldset>
+      <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
+      <label id="campo-acomp" hidden>Nome do acompanhante (opcional) <input name="acompanhante" maxlength="80"></label>
+      <label>Restrições alimentares <input name="restricoes" maxlength="300" placeholder="Ex.: sem glúten, vegano, alergia a castanhas"></label>
+      <label>E-mail (opcional, para recuperar seu link) <input type="email" name="email" maxlength="254" autocomplete="email"></label>
+      <label>Observações <textarea name="observacoes" maxlength="600" rows="2"></textarea></label>
+      <label class="check"><input type="checkbox" name="mural_ok"> Pode mostrar meu nome no mural de confirmados</label>
+      <p class="aviso-privado">Recusas, restrições e observações ficam visíveis só para o aniversariante.</p>
+      <button class="btn ouro">Enviar resposta</button>
+      <p class="msg-form" role="status"></p>
+    </form>
+    <div class="vidro">
+      <h3>Quem já confirmou</h3>
+      <ul id="mural-confirmados" class="nomes"></ul>
+    </div>
+  </section>
+
+  <!-- Local -->
+  <section id="local" class="secao">
+    <h2 class="titulo-secao"><small>02</small> Quando e onde</h2>
+    <div class="grade2">
+      <div class="vidro">
+        <p class="rot">Quando</p><p class="destaque" id="quando"></p>
+        <p class="rot mt">Onde</p><p class="destaque" id="local-nome"></p><p id="endereco"></p>
+        <div class="botoes">
+          <button class="btn" id="copiar-end">Copiar endereço</button>
+          <a class="btn" id="link-maps" target="_blank" rel="noopener">Google Maps</a>
+          <a class="btn" id="link-waze" target="_blank" rel="noopener">Waze</a>
+        </div>
+      </div>
+      <div class="vidro">
+        <div id="info-praticas"></div>
+        <p class="rot mt">Adicionar ao calendário</p>
+        <div class="botoes">
+          <a class="btn" id="cal-google" target="_blank" rel="noopener">Google Calendar</a>
+          <a class="btn" href="/api/evento.ics">Apple Calendar</a>
+          <a class="btn" id="cal-outlook" target="_blank" rel="noopener">Outlook</a>
+          <a class="btn" href="/api/evento.ics">Outros (.ics)</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Jantar -->
+  <section id="jantar" class="secao" data-recurso="jantar">
+    <h2 class="titulo-secao"><small>03</small> O que vamos comer?</h2>
+    <p class="sub">Cada um leva um pouquinho e a mesa fica farta. Veja o que já tem e o que está faltando.</p>
+    <div id="faltando" class="faltando"></div>
+    <div class="filtros" id="filtros-pratos" role="group" aria-label="Filtrar por categoria"></div>
+    <div id="lista-pratos" class="cartoes"></div>
+    <details class="vidro" id="caixa-prato">
+      <summary class="btn ouro">+ Vou levar um prato ou bebida</summary>
+      <form id="form-prato" class="form">
+        <input type="hidden" name="id">
+        <label>Categoria <select name="categoria" required></select></label>
+        <label>Nome do prato ou bebida <input name="nome" required maxlength="80"></label>
+        <label>Quem vai levar <input name="quem" required maxlength="80"></label>
+        <label>Quantidade aproximada <input name="quantidade" maxlength="60" placeholder="Ex.: serve 10 pessoas, 2 garrafas"></label>
+        <label>Alergênicos e restrições <input name="alergenicos" maxlength="200" placeholder="Ex.: contém lactose, sem glúten"></label>
+        <label>Descrição <textarea name="descricao" maxlength="400" rows="2"></textarea></label>
+        <label class="campo-foto">Foto (opcional) <input type="file" name="foto" accept="image/*"></label>
+        <p class="aviso-repetido" hidden></p>
+        <div class="botoes"><button class="btn ouro">Salvar</button><button type="button" class="btn fantasma" id="cancelar-prato" hidden>Cancelar edição</button></div>
+        <p class="msg-form" role="status"></p>
+      </form>
+    </details>
+  </section>
+
+  <!-- Quiz -->
+  <section id="quiz" class="secao" data-recurso="quiz"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <h2 class="titulo-secao"><small>04</small> Quanto você me conhece?</h2>
+    <div id="quiz-area" class="vidro"></div>
+    <div id="quiz-ranking" class="vidro" hidden></div>
+  </section>
+
+  <!-- Playlist -->
+  <section id="playlist" class="secao" data-recurso="playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+    <h2 class="titulo-secao"><small>05</small> A trilha sonora da nossa virada</h2>
+    <div id="spotify-oficial"></div>
+    <form id="form-musica" class="vidro form linha">
+      <label>Música <input name="titulo" required maxlength="120"></label>
+      <label>Artista <input name="artista" required maxlength="120"></label>
+      <label>Link do Spotify (opcional) <input name="link" type="url" maxlength="300" placeholder="https://open.spotify.com/track/..."></label>
+      <button class="btn ouro">Sugerir</button>
+      <p class="msg-form" role="status"></p>
+    </form>
+    <ol id="lista-musicas" class="musicas"></ol>
+  </section>
+
+  <!-- Mural -->
+  <section id="mural" class="secao" data-recurso="mural">
+    <h2 class="titulo-secao"><small>06</small> Deixe um pedacinho de você nesta noite</h2>
+    <details class="vidro">
+      <summary class="btn ouro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C11 5 6 10 5 19M5 19l4-4M20 4c0 6-4 10-11 11"/></svg>Escrever uma mensagem</summary>
+      <form id="form-mensagem" class="form">
+        <fieldset class="escolha-status"><legend>Tipo</legend>
+          <label class="pilula"><input type="radio" name="tipo" value="desejo" checked><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>Desejo</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="memoria"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4M9 9.5v.1M15 9.5v.1"/></svg>Memória engraçada</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="historia"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19"/></svg>História nossa</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="carinho"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Carinho</span></label>
+        </fieldset>
+        <label>Mensagem <textarea name="texto" required maxlength="1500" rows="4"></textarea></label>
+        <label>Assinatura <input name="autor" maxlength="80"></label>
+        <fieldset class="escolha-status"><legend>Cor do cartão</legend>
+          <label class="pilula"><input type="radio" name="cor" value="ouro" checked><span>Ouro</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="champagne"><span>Champagne</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="noite"><span>Noite</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="rose"><span>Rosé</span></label>
+        </fieldset>
+        <label class="campo-foto">Foto (opcional) <input type="file" name="foto" accept="image/*"></label>
+        <fieldset class="escolha-status"><legend>Quem pode ler</legend>
+          <label class="pilula"><input type="radio" name="publica" value="1" checked><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>Publicar no mural</span></label>
+          <label class="pilula"><input type="radio" name="publica" value="0"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Só o aniversariante</span></label>
+        </fieldset>
+        <button class="btn ouro">Enviar mensagem</button>
+        <p class="msg-form" role="status"></p>
+      </form>
+    </details>
+    <div id="lista-mensagens" class="mural-cartoes"></div>
+  </section>
+
+  <!-- Cápsula -->
+  <section id="capsula" class="secao capsula" data-recurso="capsula">
+    <h2 class="titulo-secao"><small>07</small> Uma carta para 2028</h2>
+    <div id="capsula-area"></div>
+    <p class="contagem-pessoas"><b id="n-capsulas">0</b> cápsulas já foram seladas</p>
+  </section>
+
+  <!-- Fotos -->
+  <section id="fotos" class="secao" data-recurso="fotos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+    <h2 class="titulo-secao"><small>08</small> Álbum da noite</h2>
+    <div id="fotos-envio"></div>
+    <div id="lista-fotos" class="galeria"></div>
+  </section>
+
+  <!-- Diversão -->
+  <section id="diversao" class="secao" data-recurso="diversao"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.1M15 15v.1M15 9v.1M9 15v.1"/></svg>
+    <h2 class="titulo-secao"><small>09</small> Diversão</h2>
+    <div class="grade2" id="diversao-area"></div>
+  </section>
+
+  <footer class="rodape">
+    <p>Feito com carinho para uma noite só. <button class="link" id="sair">Sair deste aparelho</button></p>
+    <p class="segredo" id="ovo" aria-hidden="true">✦</p>
+  </footer>
+  </div>
+</main>
+
+<nav class="abas" id="abas" aria-label="Seções" hidden>
+  <a href="#inicio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>Início</a>
+  <a href="#rsvp" data-recurso="rsvp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4l-1 7a3 3 0 0 1-2 0zM16 3h-4M10 10v10M7 20h6M15.5 4l1.5 6.5a3 3 0 0 0 2.8-.6L18.5 3.6M18 10l1.6 8.5M16.5 19.5l5-1"/></svg>Presença</a>
+  <a href="#jantar" data-recurso="jantar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 0 16 0zM12 4v2M2 12h20M8 20h8"/></svg>Jantar</a>
+  <a href="#mural" data-recurso="mural"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Mural</a>
+  <a href="#capsula" data-recurso="capsula"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>Cápsula</a>
+  <button id="mais-abas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>Mais</button>
+</nav>
+<div id="menu-mais" class="menu-mais vidro" hidden>
+  <a href="#local"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Quando e onde</a><a href="#quiz" data-recurso="quiz"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Quiz</a><a href="#playlist" data-recurso="playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Playlist</a>
+  <a href="#fotos" data-recurso="fotos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>Fotos</a><a href="#diversao" data-recurso="diversao"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.1M15 15v.1M15 9v.1M9 15v.1"/></svg>Diversão</a>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<canvas id="confete" aria-hidden="true"></canvas>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

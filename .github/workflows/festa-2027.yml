@@ -1,0 +1,93 @@
+name: Publicar a festa 2027
+
+# Publica o site da festa (pasta festa-2027) no Worker "festa-2027".
+# Cria sozinha o banco D1 e o espaço R2 na primeira vez e aplica o schema.
+# Segredos deste repositório (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN  (já existe; precisa das permissões Workers, D1 e R2)
+#   FESTA_ADMIN_PASSWORD  senha do painel /admin.html
+#   FESTA_CAPSULE_KEY     chave das cápsulas. GUARDE uma cópia: sem ela nenhuma cápsula abre em 2028
+#   FESTA_RESEND_API_KEY  (opcional) para os e-mails
+#   CLOUDFLARE_ACCOUNT_ID (opcional) só se o token enxergar mais de uma conta
+on:
+  push:
+    branches: [main]
+    paths: ['festa-2027/**', '.github/workflows/festa-2027.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: festa-2027
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: festa-2027
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir os segredos
+        env:
+          SENHA: ${{ secrets.FESTA_ADMIN_PASSWORD }}
+          CHAVE: ${{ secrets.FESTA_CAPSULE_KEY }}
+        run: |
+          falta=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || falta="$falta CLOUDFLARE_API_TOKEN"
+          [ -n "$SENHA" ] || falta="$falta FESTA_ADMIN_PASSWORD"
+          [ -n "$CHAVE" ] || falta="$falta FESTA_CAPSULE_KEY"
+          if [ -n "$falta" ]; then echo "::error::Faltam os segredos:$falta (Settings > Secrets and variables > Actions)"; exit 1; fi
+          [ ${#CHAVE} -ge 24 ] || { echo "::error::FESTA_CAPSULE_KEY precisa de pelo menos 24 caracteres."; exit 1; }
+
+      - name: Instalar
+        run: npm ci --ignore-scripts
+
+      - name: Banco D1 (cria na primeira vez)
+        run: |
+          W=node_modules/.bin/wrangler
+          id=$($W d1 list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0));const d=l.find(x=>x.name==="festa-2027");process.stdout.write(d?d.uuid:"")')
+          if [ -z "$id" ]; then
+            $W d1 create festa-2027
+            id=$($W d1 list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0));process.stdout.write(l.find(x=>x.name==="festa-2027").uuid)')
+          fi
+          sed -i "s/COLOQUE_O_ID_AQUI/$id/" wrangler.jsonc
+          echo "Banco: $id"
+
+      - name: Espaço R2 (cria na primeira vez)
+        run: |
+          W=node_modules/.bin/wrangler
+          $W r2 bucket list | grep -q "festa-2027-fotos" || $W r2 bucket create festa-2027-fotos
+
+      - name: Schema e perguntas de demonstração
+        run: |
+          W=node_modules/.bin/wrangler
+          $W d1 execute festa-2027 --remote --file=schema.sql
+          $W d1 execute festa-2027 --remote --file=seed.sql
+
+      - name: Publicar
+        run: node_modules/.bin/wrangler deploy | tee saida.txt
+
+      - name: Segredos do Worker
+        env:
+          SENHA: ${{ secrets.FESTA_ADMIN_PASSWORD }}
+          CHAVE: ${{ secrets.FESTA_CAPSULE_KEY }}
+          RESEND: ${{ secrets.FESTA_RESEND_API_KEY }}
+        run: |
+          W=node_modules/.bin/wrangler
+          node -e '
+            const o={ADMIN_PASSWORD:process.env.SENHA,CAPSULE_KEY:process.env.CHAVE,SESSION_SECRET:require("crypto").randomBytes(32).toString("base64url")};
+            if(process.env.RESEND) o.RESEND_API_KEY=process.env.RESEND;
+            require("fs").writeFileSync("/tmp/segredos.json",JSON.stringify(o));'
+          $W secret bulk /tmp/segredos.json
+          rm -f /tmp/segredos.json
+
+      - name: Endereço
+        run: |
+          url=https://festa.guetastudio.com.br
+          echo "### Festa no ar: $url" >> $GITHUB_STEP_SUMMARY
+          echo "Painel: $url/admin.html" >> $GITHUB_STEP_SUMMARY
+          for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w "%{http_code}" "$url/api/estado"); [ "$code" = 200 ] && break; sleep 5; done
+          echo "Saúde: /api/estado respondeu $code" >> $GITHUB_STEP_SUMMARY

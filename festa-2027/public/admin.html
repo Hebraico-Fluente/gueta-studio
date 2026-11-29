@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Painel da festa</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/admin.css"></head>
+<body class="adm">
+<header class="topo"><span class="marca">Painel<span>✦</span></span><span><a class="btn mini" href="/" target="_blank">Ver o site</a> <button class="btn mini" id="sair" hidden>Sair</button></span></header>
+<main class="secao">
+  <form id="login" class="vidro form centro" hidden><h2>Entrar no painel</h2><label>Senha <input type="password" name="senha" required autocomplete="current-password"></label><button class="btn ouro">Entrar</button><p class="msg-form" role="status"></p></form>
+  <div id="painel" hidden>
+    <nav class="adm-abas" role="tablist"></nav>
+    <section data-aba="resumo"></section>
+    <section data-aba="convidados" hidden></section>
+    <section data-aba="evento" hidden></section>
+    <section data-aba="jantar" hidden></section>
+    <section data-aba="quiz" hidden></section>
+    <section data-aba="moderacao" hidden></section>
+    <section data-aba="dados" hidden></section>
+  </div>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/admin.js" type="module"></script>
+</body></html>
