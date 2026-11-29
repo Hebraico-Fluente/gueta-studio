@@ -25,14 +25,16 @@ await bia('POST', '/api/entrar', { token: tok(cr.j.criados[1].link) });
 ok((await anon('POST', '/api/entrar', { token: 'falso' })).s === 404, 'token falso recusado');
 ok((await anon('GET', '/api/estado')).j.endereco === undefined, 'visitante sem convite não vê o endereço');
 ok((await anon('GET', '/api/pratos')).s === 401, 'visitante não lê o jantar');
-// Acesso aberto: entra direto, sem link
+// Padrão: só com link pessoal. Sem link, a entrada automática é recusada.
+ok((await cliente()('POST', '/api/entrar', { auto: true })).s === 403, 'por padrão só entra quem tem o link pessoal');
+// Acesso aberto (opção do painel): entra direto, sem link
+await adm('PUT', '/api/admin/config', { acesso_aberto: '1' });
 const livre = cliente();
 ok((await livre('POST', '/api/entrar', { auto: true })).s === 200, 'acesso aberto cria convidado na primeira visita');
 ok((await livre('GET', '/api/estado')).j.endereco !== undefined, 'convidado automático vê o convite completo');
 ok((await livre('POST', '/api/nome', { nome: 'Dani Livre' })).s === 200 && (await livre('GET', '/api/estado')).j.convidado.nome === 'Dani Livre', 'convidado automático informa o nome');
 await adm('PUT', '/api/admin/config', { acesso_aberto: '0' });
 ok((await cliente()('POST', '/api/entrar', { auto: true })).s === 403, 'modo só-com-link recusa entrada automática');
-await adm('PUT', '/api/admin/config', { acesso_aberto: '1' });
 // RSVP e alteração
 ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', mural_ok: true, restricoes: 'sem glúten' })).s === 200, 'Ana confirma');
 await ana('POST', '/api/rsvp', { status: 'talvez', nome: 'Ana Teste', mural_ok: true });

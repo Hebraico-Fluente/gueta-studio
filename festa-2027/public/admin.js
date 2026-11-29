@@ -5,7 +5,7 @@ const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.
 const ABAS = { resumo: 'Resumo', convidados: 'Convidados', evento: 'Evento e textos', jantar: 'Jantar', quiz: 'Quiz', moderacao: 'Moderação', dados: 'Exportar e backup' };
 const CATS = { entradas: 'Entradas', principais: 'Pratos principais', acompanhamentos: 'Acompanhamentos', vegetarianos: 'Vegetarianos e veganos', sobremesas: 'Sobremesas', bebidas: 'Bebidas', outros: 'Outros' };
 const STATUS = { sim: 'Confirmado', talvez: 'Ainda não sei', nao: 'Não vai' };
-const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', mural: 'Mural de mensagens', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', brinde: 'Brinde virtual', gerador: 'Mensagens positivas', cartao: 'Cartão personalizado', easter: 'Easter eggs' };
+const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', mural: 'Mural de mensagens', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', easter: 'Easter eggs' };
 let R = null;
 
 async function iniciar() {
@@ -34,7 +34,7 @@ function resumo(el) {
   el.innerHTML = `<div class="vidro"><p class="rot">Fase atual</p><p class="destaque">${{ antes: 'Antes da festa', durante: 'Durante a festa', depois: 'Depois da festa' }[R.fase]} ${c.fase_manual ? '(definida à mão)' : '(automática)'}</p>
     <div class="botoes">${['', 'antes', 'durante', 'depois'].map((f) => `<button class="btn mini" data-f="${f}" aria-pressed="${c.fase_manual === f}">${f || 'Automática'}</button>`).join('')}</div></div>
     <div class="numeros">${[[s.sim + s.acompanhantes, 'pessoas confirmadas (com acompanhantes)'], [s.sim, 'convidados confirmados'], [s.talvez, 'ainda não sabem'], [s.nao, 'não vão'], [s.sem_resposta, 'sem resposta'],
-      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.mensagens, 'mensagens'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], [s.brindes, 'brindes virtuais']]
+      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.mensagens, 'mensagens'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], ]
       .map(([n, t]) => `<div class="vidro"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
     <div class="vidro mt"><p class="rot">O que falta no jantar</p><p>${Object.entries(s.pratos).filter(([k, n]) => !n && k !== 'outros').map(([k]) => CATS[k]).join(', ') || 'Nada: todas as categorias têm contribuição.'}</p></div>`;
   $$('[data-f]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ fase_manual: b.dataset.f }); abrir('resumo'); });

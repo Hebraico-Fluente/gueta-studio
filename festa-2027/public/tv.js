@@ -11,7 +11,6 @@ async function entrar() {
 async function carregar() {
   dados = await api('/api/tv'); defasagem = dados.agora - Date.now();
   fila = [...dados.fotos.map((f) => ({ f })), ...dados.mensagens.map((m) => ({ m }))].sort(() => Math.random() - .5);
-  $('#tv-brindes').innerHTML = `<h3>Brindes</h3>${dados.brindes.length ? `<ul class="nomes">${dados.brindes.map((b) => `<li>${esc(b.autor)}</li>`).join('')}</ul>` : '<p>Faça um brinde pelo site!</p>'}`;
   if (dados.ranking) { $('#tv-ranking').hidden = false; $('#tv-ranking').innerHTML = `<h3>Ranking do quiz</h3><ol class="ranking">${dados.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts</span></li>`).join('')}</ol>`; }
   else $('#tv-ranking').hidden = true;
 }

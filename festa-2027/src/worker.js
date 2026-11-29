@@ -26,13 +26,13 @@ const PADRAO = {
   url_site: '',
   spotify_playlist: '',
   brinde_quiz: 'Um brinde especial do aniversariante',
-  acesso_aberto: '1',        // 1 = quem abrir o endereço entra direto (sem link pessoal)
+  acesso_aberto: '0',        // 0 = só com o link pessoal de cada convidado; 1 = quem abrir o endereço entra direto
   codigo_aberto: '',          // código para auto-cadastro (vazio = só links individuais)
   fase_manual: '',            // '', antes, durante, depois
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
   quiz_ranking_visivel: '0',
   quiz_vencedor_revelado: '0',
-  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, mural: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, brinde: 1, gerador: 1, cartao: 1, easter: 1 }),
+  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, mural: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, easter: 1 }),
 };
 
 // ───────────────────────── utilidades
