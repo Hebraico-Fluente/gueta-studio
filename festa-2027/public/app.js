@@ -1,5 +1,16 @@
 import { ceu, confete, relogio, instante, esc, api, reduzir, calmo } from '/efeitos.js';
 
+// Silhueta da cidade: prédios com janelas acesas (sorteio com semente fixa, sempre igual).
+function cidade(el) {
+  let a = 7; const r = () => (a = (a * 16807) % 2147483647) / 2147483647;
+  let x = 0, d = '', luz = ''; const W = 1440, H = 220;
+  while (x < W) { const w = 38 + r() * 70, h = 50 + r() * 120 * (r() < .25 ? 1.5 : 1);
+    d += `M${x.toFixed(0)} ${H}V${(H - h).toFixed(0)}h${w.toFixed(0)}V${H}z`;
+    for (let yy = H - h + 10; yy < H - 8; yy += 14) for (let xx = x + 6; xx < x + w - 6; xx += 12) if (r() < .16) luz += `M${xx.toFixed(0)} ${yy.toFixed(0)}h4v5h-4z`;
+    x += w + r() * 8; }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><path d="${d}" fill="#080b26"/><path d="${luz}" fill="#f7e2a3" opacity=".75"/></svg>`;
+}
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const ceuFx = ceu($('#ceu'));
@@ -30,10 +41,10 @@ async function iniciar() {
   }
   const ab = $('#abertura');
   if (sessionStorage.getItem('abriu') || calmo) ab.remove();
-  else $('#abrir-convite').onclick = () => { ab.classList.add('saiu'); sessionStorage.setItem('abriu', 1); ceuFx.explodir(); setTimeout(() => ab.remove(), 1000); };
+  else $('#abrir-convite').onclick = () => { ab.classList.add('saiu'); sessionStorage.setItem('abriu', 1); ceuFx.lancar(); setTimeout(() => ceuFx.lancar(), 450); setTimeout(() => ab.remove(), 1000); };
   if (!E.convidado) return semConvite();
   if (E.convidado.papel === 'tv') { location.href = '/tv.html'; return; }
-  $('#app').hidden = false; $('#abas').hidden = false;
+  $('#app').hidden = false; $('#abas').hidden = false; cidade($('#skyline'));
   pintarGeral(); ligarFormularios(); carregarTudo(); observar();
   setInterval(sondar, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sondar(); });
@@ -368,8 +379,7 @@ function ovos() {
 
 // ───── navegação
 function observar() {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add('visto'); }), { threshold: .2 });
-  $$('.secao').forEach((s) => { if (s.id !== 'inicio') s.classList.add('revelar'); io.observe(s); });
+  $$('.secao').forEach((s) => {  });
   // o menu marca a última seção cujo topo já passou de 40% da altura da tela
   let marcando = false;
   const marcar = () => { marcando = false; const y = innerHeight * .4; let atual = null;

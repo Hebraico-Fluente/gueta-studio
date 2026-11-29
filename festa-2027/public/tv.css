@@ -19,3 +19,4 @@ body.tv { padding: 0; overflow: hidden; height: 100vh; }
 .tv-relogio b { line-height: 1.2 !important; }
 .tv-relogio span { display: block; margin-top: .6vw; }
 .tv .relogio div + div::before { display: none; }
+.tv-relogio b { font-weight: 500; }

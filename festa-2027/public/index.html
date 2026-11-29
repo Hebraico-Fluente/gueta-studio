@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="theme-color" content="#f6eedc">
+<meta name="theme-color" content="#0d1235">
 <title>Uma noite. Dois motivos para celebrar.</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -54,10 +54,13 @@
   <div id="app" hidden>
   <!-- Início -->
   <section id="inicio" class="secao hero">
+    <div class="skyline" id="skyline" aria-hidden="true"></div>
     <div class="hero-foto"><img id="foto-aniv" alt="" hidden><span id="foto-inicial" aria-hidden="true">✦</span></div>
     <p class="sobre" id="ola"></p>
     <form id="form-nome" class="vidro form nome-card" hidden><label>Como você se chama? <input name="nome" required maxlength="80" autocomplete="name" placeholder="Seu nome"></label><button class="btn ouro">Continuar</button></form>
-    <h2 class="titulo-grande"><span id="nome-aniv"></span><em id="idade-aniv"></em></h2>
+    <p class="lema">Uma noite. Dois motivos para celebrar.</p>
+    <p class="ano" aria-hidden="true">2027</p>
+    <h2 class="titulo-grande"><span class="de">Aniversário de</span> <span id="nome-aniv"></span><em id="idade-aniv"></em></h2>
     <p class="lead" id="boas-vindas"></p>
     <p class="data-hero" id="data-hero"></p>
 
@@ -81,7 +84,7 @@
 
   <!-- RSVP -->
   <section id="rsvp" class="secao" data-recurso="rsvp">
-    <h2 class="titulo-secao"><small>01</small> Você vem?</h2>
+    <h2 class="titulo-secao">Você vem?</h2>
     <p class="sub">Mesmo se não puder vir, responda: isso ajuda muito a organizar comida, bebida e espaço. Você pode mudar a resposta quando quiser.</p>
     <form id="form-rsvp" class="vidro form" novalidate>
       <fieldset class="escolha-status">
@@ -107,7 +110,7 @@
 
   <!-- Local -->
   <section id="local" class="secao">
-    <h2 class="titulo-secao"><small>02</small> Quando e onde</h2>
+    <h2 class="titulo-secao">Quando e onde</h2>
     <div class="grade2">
       <div class="vidro">
         <p class="rot">Quando</p><p class="destaque" id="quando"></p>
@@ -133,7 +136,7 @@
 
   <!-- Jantar -->
   <section id="jantar" class="secao" data-recurso="jantar">
-    <h2 class="titulo-secao"><small>03</small> O que vamos comer?</h2>
+    <h2 class="titulo-secao">O que vamos comer?</h2>
     <p class="sub">Cada um leva um pouquinho e a mesa fica farta. Veja o que já tem e o que está faltando.</p>
     <div id="faltando" class="faltando"></div>
     <div class="filtros" id="filtros-pratos" role="group" aria-label="Filtrar por categoria"></div>
@@ -158,14 +161,14 @@
 
   <!-- Quiz -->
   <section id="quiz" class="secao" data-recurso="quiz">
-    <h2 class="titulo-secao"><small>04</small> Quanto você me conhece?</h2>
+    <h2 class="titulo-secao">Quanto você me conhece?</h2>
     <div id="quiz-area" class="vidro"></div>
     <div id="quiz-ranking" class="vidro" hidden></div>
   </section>
 
   <!-- Playlist -->
   <section id="playlist" class="secao" data-recurso="playlist">
-    <h2 class="titulo-secao"><small>05</small> A trilha sonora da nossa virada</h2>
+    <h2 class="titulo-secao">A trilha sonora da nossa virada</h2>
     <div id="spotify-oficial"></div>
     <form id="form-musica" class="vidro form linha">
       <label>Música <input name="titulo" required maxlength="120"></label>
@@ -179,7 +182,7 @@
 
   <!-- Mural -->
   <section id="mural" class="secao" data-recurso="mural">
-    <h2 class="titulo-secao"><small>06</small> Deixe um pedacinho de você nesta noite</h2>
+    <h2 class="titulo-secao">Deixe um pedacinho de você nesta noite</h2>
     <details class="vidro">
       <summary class="btn ouro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C11 5 6 10 5 19M5 19l4-4M20 4c0 6-4 10-11 11"/></svg>Escrever uma mensagem</summary>
       <form id="form-mensagem" class="form">
@@ -211,21 +214,21 @@
 
   <!-- Cápsula -->
   <section id="capsula" class="secao capsula" data-recurso="capsula">
-    <h2 class="titulo-secao"><small>07</small> Uma carta para 2028</h2>
+    <h2 class="titulo-secao">Uma carta para 2028</h2>
     <div id="capsula-area"></div>
     <p class="contagem-pessoas"><b id="n-capsulas">0</b> cápsulas já foram seladas</p>
   </section>
 
   <!-- Fotos -->
   <section id="fotos" class="secao" data-recurso="fotos">
-    <h2 class="titulo-secao"><small>08</small> Álbum da noite</h2>
+    <h2 class="titulo-secao">Álbum da noite</h2>
     <div id="fotos-envio"></div>
     <div id="lista-fotos" class="galeria"></div>
   </section>
 
   <!-- Diversão -->
   <section id="diversao" class="secao" data-recurso="diversao">
-    <h2 class="titulo-secao"><small>09</small> Diversão</h2>
+    <h2 class="titulo-secao">Diversão</h2>
     <div class="grade2" id="diversao-area"></div>
   </section>
 
