@@ -1,0 +1,116 @@
+// Teste de ponta a ponta contra `wrangler dev` (BASE=http://localhost:8790).
+const BASE = process.env.BASE || 'http://localhost:8790';
+const SENHA = process.env.ADMIN_PASSWORD || 'teste-local-123';
+let falhas = 0;
+const ok = (c, m) => { console.log((c ? '  ok  ' : 'FALHA ') + m); if (!c) falhas++; };
+function cliente() {
+  let ck = {};
+  return async (metodo, caminho, corpo, extra = {}) => {
+    const r = await fetch(BASE + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', Origin: BASE, Cookie: Object.entries(ck).map(([k, v]) => `${k}=${v}`).join('; '), ...extra }, body: corpo ? JSON.stringify(corpo) : undefined, redirect: 'manual' });
+    for (const s of r.headers.getSetCookie?.() || []) { const [kv] = s.split(';'); const [k, v] = kv.split('='); if (v) ck[k] = v; else delete ck[k]; }
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { s: r.status, j, h: r.headers };
+  };
+}
+const adm = cliente(), ana = cliente(), bia = cliente(), anon = cliente();
+ok((await anon('GET', '/api/admin/resumo')).s === 401, 'painel recusa sem login');
+ok((await anon('POST', '/api/admin/entrar', { senha: 'errada' })).s === 401, 'senha errada recusada');
+ok((await adm('POST', '/api/admin/entrar', { senha: SENHA })).s === 200, 'admin entra');
+await adm('PUT', '/api/admin/config', { fase_manual: '', quiz_estado: 'fechado', quiz_vencedor_revelado: '0', quiz_ranking_visivel: '0' });
+const cr = await adm('POST', '/api/admin/convidados', { nomes: ['Ana Teste', 'Bia Teste'], acompanhante_permitido: true });
+ok(cr.j.criados?.length === 2, 'cria dois convites');
+const tok = (l) => new URL(l).searchParams.get('c');
+ok((await ana('POST', '/api/entrar', { token: tok(cr.j.criados[0].link) })).s === 200, 'Ana entra pelo link');
+await bia('POST', '/api/entrar', { token: tok(cr.j.criados[1].link) });
+ok((await anon('POST', '/api/entrar', { token: 'falso' })).s === 404, 'token falso recusado');
+ok((await anon('GET', '/api/estado')).j.endereco === undefined, 'visitante sem convite não vê o endereço');
+ok((await anon('GET', '/api/pratos')).s === 401, 'visitante não lê o jantar');
+// RSVP e alteração
+ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', mural_ok: true, restricoes: 'sem glúten' })).s === 200, 'Ana confirma');
+await ana('POST', '/api/rsvp', { status: 'talvez', nome: 'Ana Teste', mural_ok: true });
+let e = await ana('GET', '/api/estado'); ok(e.j.convidado.status === 'talvez', 'Ana altera a resposta e persiste');
+await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', mural_ok: true });
+await bia('POST', '/api/rsvp', { status: 'nao', nome: 'Bia Teste', mural_ok: true, observacoes: 'viagem' });
+const conf = (await bia('GET', '/api/confirmados')).j;
+ok(conf.some((c) => c.nome === 'Ana Teste') && !conf.some((c) => c.nome === 'Bia Teste'), 'mural mostra só confirmados, recusa fica oculta');
+ok(JSON.stringify(conf).indexOf('glúten') < 0, 'restrições não vazam no mural');
+ok((await bia('POST', '/api/rsvp', { status: 'xyz', nome: 'B' })).s === 400, 'status inválido recusado');
+// Jantar: dono edita, outro não
+await ana('POST', '/api/pratos', { categoria: 'sobremesas', nome: 'Pudim', quem: 'Ana', quantidade: '1 forma' });
+await bia('POST', '/api/pratos', { categoria: 'sobremesas', nome: 'pudim', quem: 'Bia' });
+let p = (await ana('GET', '/api/pratos')).j;
+const pudim = p.pratos.find((x) => x.meu);
+ok(p.pratos.filter((x) => x.repetido).length === 2, 'pratos repetidos identificados');
+ok(p.categorias.bebidas === 0, 'categoria sem contribuição aparece zerada');
+ok((await bia('PUT', '/api/pratos/' + pudim.id, { categoria: 'bebidas', nome: 'X', quem: 'Bia' })).s === 403, 'outro convidado não edita prato alheio');
+ok((await bia('DELETE', '/api/pratos/' + pudim.id)).s === 403, 'outro convidado não exclui prato alheio');
+ok((await ana('PUT', '/api/pratos/' + pudim.id, { categoria: 'sobremesas', nome: 'Pudim de leite', quem: 'Ana' })).s === 200, 'dono edita o próprio prato');
+ok((await ana('POST', '/api/pratos', { categoria: 'x', nome: 'a', quem: 'b' })).s === 400, 'categoria inválida recusada');
+// Foto (PNG 1x1)
+const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+ok((await ana('POST', '/api/fotos', { foto: png })).s === 423, 'álbum fechado antes do dia');
+await adm('PUT', '/api/admin/config', { fase_manual: 'durante' });
+ok((await ana('GET', '/api/estado')).j.fase === 'durante', 'fase muda pelo painel');
+ok((await ana('POST', '/api/fotos', { foto: png, legenda: 'oi' })).s === 200, 'foto enviada no dia');
+ok((await ana('POST', '/api/fotos', { foto: 'data:image/png;base64,' + Buffer.from('<script>').toString('base64') })).s === 400, 'arquivo que não é imagem recusado');
+const fotos = (await bia('GET', '/api/fotos')).j; ok(fotos.length >= 1, 'Bia vê a foto de Ana (outro aparelho)');
+const img = await bia('GET', fotos[0].url); ok(img.s === 200, 'imagem servida a convidado');
+ok((await anon('GET', fotos[0].url)).s === 401, 'imagem recusada a visitante');
+// Mural
+await ana('POST', '/api/mensagens', { texto: 'Parabéns!', publica: true });
+await ana('POST', '/api/mensagens', { texto: 'Segredo só para você', publica: false });
+const msBia = (await bia('GET', '/api/mensagens')).j;
+ok(msBia.some((m) => m.texto === 'Parabéns!') && !msBia.some((m) => m.texto.startsWith('Segredo')), 'mensagem privada invisível para outros');
+ok((await ana('POST', '/api/mensagens', { texto: 'Parabéns!', publica: true })).s === 409, 'envio duplicado recusado');
+const pub = msBia.find((m) => m.texto === 'Parabéns!');
+await bia('POST', `/api/mensagens/${pub.id}/reacao`, { emoji: '❤️' });
+ok((await ana('GET', '/api/mensagens')).j.find((m) => m.id === pub.id).reacoes[0].n === 1, 'reação registrada');
+// Quiz
+await adm('POST', '/api/admin/quiz/zerar');
+ok((await ana('POST', '/api/quiz/iniciar')).s === 409, 'quiz fechado não começa');
+await adm('PUT', '/api/admin/config', { quiz_estado: 'aberto' });
+const q = (await ana('GET', '/api/quiz')).j;
+ok(q.perguntas.length > 0 && q.perguntas.every((x) => x.correta === undefined), 'respostas certas não vão ao navegador');
+await ana('POST', '/api/quiz/iniciar');
+const certas = Object.fromEntries((await adm('GET', '/api/admin/perguntas')).j.map((x) => [x.id, x.correta]));
+const r1 = await ana('POST', '/api/quiz/enviar', { respostas: certas, pontos: 9999 });
+ok(r1.s === 200 && r1.j.pontos === undefined, 'envio aceito sem devolver pontuação');
+ok((await ana('POST', '/api/quiz/enviar', { respostas: certas })).s === 409, 'segunda tentativa recusada');
+ok((await bia('GET', '/api/quiz/ranking')).j.visivel === false, 'ranking oculto até o admin liberar');
+await bia('POST', '/api/quiz/iniciar'); await bia('POST', '/api/quiz/enviar', { respostas: { 1: 99, 2: '0' } });
+const rk = (await adm('GET', '/api/quiz/ranking')).j.ranking;
+ok(rk[0].nome === 'Ana Teste' && rk[0].pontos === Object.keys(certas).length * 10, 'pontuação calculada no servidor, ignora o valor enviado');
+ok(rk.find((x) => x.nome === 'Bia Teste').pontos === 0, 'respostas inválidas valem zero');
+await adm('PUT', '/api/admin/config', { quiz_vencedor_revelado: '1', quiz_estado: 'encerrado' });
+ok((await bia('GET', '/api/quiz')).j.perguntas[0].correta !== undefined, 'respostas certas aparecem depois de revelado');
+// Playlist
+await ana('POST', '/api/musicas', { titulo: 'Evidências', artista: 'Chitãozinho & Xororó' });
+ok((await bia('POST', '/api/musicas', { titulo: 'evidencias', artista: 'chitaozinho & xororo' })).s === 409, 'música repetida recusada');
+ok((await bia('POST', '/api/musicas', { titulo: 'A', artista: 'B', link: 'https://evil.com/x' })).s === 400, 'link que não é do Spotify recusado');
+const mu = (await bia('GET', '/api/musicas')).j[0];
+await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`);
+ok((await bia('GET', '/api/musicas')).j[0].votos === 1, 'voto é um por pessoa (alterna)');
+// Cápsula
+const cap = await ana('POST', '/api/capsula', { carta: 'Querida eu de 2028', respostas: { 'Sonho?': 'Viajar' }, lembrete: true, email: 'ana@exemplo.com', consentimento: true });
+ok(cap.s === 200 && /^[A-Z0-9-]{14}$/.test(cap.j.codigo), 'cápsula selada com código de recuperação');
+ok((await ana('POST', '/api/capsula', { carta: 'outra' })).s === 409, 'cápsula não é selada duas vezes');
+ok((await ana('POST', '/api/capsula/abrir', {})).s === 423, 'dona não abre antes de 2028');
+ok((await anon('POST', '/api/capsula/abrir', { codigo: cap.j.codigo })).s === 423, 'código não abre antes de 2028');
+const bk = await adm('GET', '/api/admin/backup');
+ok(!JSON.stringify(bk.j).includes('Querida eu de 2028'), 'backup e painel não contêm a carta em claro');
+ok((await bia('POST', '/api/capsula', { carta: 'x', lembrete: true, email: 'b@b.com' })).s === 400, 'lembrete exige consentimento');
+ok((await anon('GET', '/api/estado')).j.capsulas >= 1, 'contador público de cápsulas');
+// Calendário
+const ics = await anon('GET', '/api/evento.ics');
+ok(ics.s === 200 && ics.j.includes('DTSTART;TZID=America/Sao_Paulo:20261231T200000') && ics.j.includes('DTEND;TZID=America/Sao_Paulo:20270101T050000'), 'ics com fuso e virada de ano');
+// Segurança geral
+ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'A' }, { Origin: 'https://malicioso.com' })).s === 403, 'escrita de outra origem recusada');
+ok((await ana('GET', '/api/admin/resumo')).s === 401, 'convidado não acessa o painel');
+ok((await ana('POST', '/api/admin/moderar', { tipo: 'mensagens', id: 1, campo: 'oculta', valor: true })).s === 401, 'convidado não modera');
+ok((await adm('POST', '/api/admin/moderar', { tipo: 'convidados', id: 1, campo: 'papel', valor: 1 })).s === 400, 'moderação só em campos permitidos');
+ok((await anon('GET', '/')).h.get('x-robots-tag')?.includes('noindex'), 'noindex no cabeçalho');
+const csv = await adm('GET', '/api/admin/exportar/convidados'); ok(csv.s === 200 && csv.j.includes('Ana Teste'), 'exporta CSV');
+let r429 = 0; for (let i = 0; i < 10; i++) if ((await anon('POST', '/api/admin/entrar', { senha: 'x' })).s === 429) r429++;
+ok(r429 > 0, 'rate limit no login do painel');
+await adm('PUT', '/api/admin/config', { fase_manual: '', quiz_estado: 'fechado', quiz_vencedor_revelado: '0' });
+console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.'); process.exit(falhas ? 1 : 0);

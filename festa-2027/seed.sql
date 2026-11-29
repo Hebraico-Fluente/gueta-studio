@@ -1,0 +1,4 @@
+-- Perguntas de DEMONSTRAÇÃO (não são fatos sobre o aniversariante). Troque pelo painel.
+INSERT INTO perguntas (ordem, tipo, texto, opcoes, correta, demo) SELECT 1, 'multipla', '[Demonstração] Qual destes destinos o aniversariante mais gostaria de visitar?', '["Japão","Islândia","Peru","Marrocos"]', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM perguntas);
+INSERT INTO perguntas (ordem, tipo, texto, opcoes, correta, demo) SELECT 2, 'vf', '[Demonstração] O aniversariante prefere café a chá.', '["Verdadeiro","Falso"]', 0, 1 WHERE (SELECT count(*) FROM perguntas) = 1;
+INSERT INTO perguntas (ordem, tipo, texto, opcoes, correta, demo) SELECT 3, 'multipla', '[Demonstração] Qual é o hábito matinal favorito do aniversariante?', '["Correr","Ler","Meditar","Dormir mais 5 minutos"]', 3, 1 WHERE (SELECT count(*) FROM perguntas) = 2;

@@ -1,0 +1,13 @@
+// Festa: Aniversário + Réveillon 2027. Worker com API, D1, R2 e Cron.
+{
+  "name": "festa-2027",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "festa-2027", "database_id": "COLOQUE_O_ID_AQUI" }],
+  "r2_buckets": [{ "binding": "FOTOS", "bucket_name": "festa-2027-fotos" }],
+  "triggers": { "crons": ["17 6 * * *"] },
+  "observability": { "enabled": true },
+  "vars": { "EMAIL_FROM": "Festa 2027 <festa@seudominio.com.br>" }
+}

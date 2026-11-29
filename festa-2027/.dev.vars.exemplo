@@ -1,0 +1,3 @@
+ADMIN_PASSWORD=teste-local-123
+SESSION_SECRET=troque-por-algo-aleatorio-de-32-caracteres
+CAPSULE_KEY=troque-por-algo-aleatorio-de-32-caracteres

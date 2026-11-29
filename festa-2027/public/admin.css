@@ -1,0 +1,14 @@
+body.adm { padding-bottom: 40px; }
+.adm-abas { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 18px; padding-bottom: 6px; }
+.adm-abas button { white-space: nowrap; } .adm-abas button[aria-selected=true] { background: var(--ouro); color: #1a1408; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.numeros div { padding: 14px; margin: 0; } .numeros b { display: block; font: 2rem var(--serif); color: var(--branco); } .numeros span { font-size: .78rem; color: var(--suave); }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+th { color: var(--suave); font-weight: 500; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
+.tabela { overflow-x: auto; }
+.st-sim { color: #7fdca0; } .st-nao { color: #ff9c8a; } .st-talvez { color: #ffd38a; }
+.links { font: .8rem ui-monospace, monospace; word-break: break-all; white-space: pre-wrap; background: rgba(0,0,0,.4); padding: 12px; border-radius: 10px; }
+.recursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+.mod-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.mod-item img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; } .mod-item .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.oculto { opacity: .45; }

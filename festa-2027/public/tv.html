@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Modo festa</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/tv.css"></head>
+<body class="tv">
+<canvas id="ceu" aria-hidden="true"></canvas>
+<div id="tv-erro" class="vidro centro" hidden><h2>Modo festa</h2><p>Abra esta tela com o link da TV gerado no painel.</p></div>
+<main id="tv" hidden>
+  <section class="tv-esq">
+    <p class="sobre" id="tv-sobre">Contagem regressiva para 2027</p>
+    <div class="tv-relogio relogio" id="tv-relogio"></div>
+    <div class="tv-rotativo vidro" id="tv-rotativo" aria-live="polite"></div>
+  </section>
+  <aside class="tv-dir">
+    <div class="vidro" id="tv-ranking" hidden></div>
+    <div class="vidro" id="tv-brindes"></div>
+    <div class="vidro tv-qr"><div id="qr"></div><p>Aponte a câmera e participe</p></div>
+  </aside>
+</main>
+<div id="virada" class="virada" hidden><h1 class="dourado">Feliz 2027!</h1><p>Que venham novas histórias, novas aventuras e muitos motivos para celebrar!</p></div>
+<button id="tela-cheia" class="btn mini tv-cheia">Tela cheia</button>
+<canvas id="confete" aria-hidden="true"></canvas>
+<script src="/vendor/qrcode.js"></script>
+<script src="/tv.js" type="module"></script>
+</body></html>

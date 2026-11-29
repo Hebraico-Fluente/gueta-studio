@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#07070c">
+<title>Uma noite. Dois motivos para celebrar.</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- Abertura cinematográfica -->
+<div id="abertura" class="abertura" role="dialog" aria-label="Abertura do convite">
+  <div class="abertura-in">
+    <p class="sobre">31 · 12 · 2026 <span aria-hidden="true">→</span> 01 · 01 · 2027</p>
+    <h1 class="titulo-abertura"><span>Uma noite.</span><span>Dois motivos</span><span>para celebrar.</span></h1>
+    <button class="btn ouro" id="abrir-convite">Abrir o convite</button>
+  </div>
+</div>
+
+<header class="topo">
+  <a href="#inicio" class="marca">2027<span>✦</span></a>
+  <span id="fase-selo" class="selo"></span>
+</header>
+
+<main id="conteudo">
+  <!-- Sem convite -->
+  <section id="sem-convite" class="secao" hidden>
+    <div class="vidro centro">
+      <h2>Este convite é pessoal</h2>
+      <p>Abra o link que você recebeu do aniversariante. Ele já vem com o seu nome.</p>
+      <form id="form-codigo" class="form" hidden>
+        <p>Recebeu um código da festa? Entre com ele:</p>
+        <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
+        <label>Código da festa <input name="codigo" required maxlength="40" autocapitalize="characters"></label>
+        <button class="btn ouro">Entrar</button>
+      </form>
+      <details class="mt">
+        <summary>Perdi o meu link</summary>
+        <form id="form-recuperar" class="form">
+          <label>E-mail informado na confirmação <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+          <button class="btn">Receber meu link</button>
+        </form>
+      </details>
+      <details class="mt">
+        <summary>Abrir minha cápsula com o código de recuperação</summary>
+        <form id="form-cap-codigo" class="form">
+          <label>Código de recuperação <input name="codigo" required maxlength="20" autocapitalize="characters"></label>
+          <button class="btn">Abrir cápsula</button>
+        </form>
+        <div id="cap-codigo-saida"></div>
+      </details>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+  <!-- Início -->
+  <section id="inicio" class="secao hero">
+    <div class="hero-foto"><img id="foto-aniv" alt="" hidden><span id="foto-inicial" aria-hidden="true">✦</span></div>
+    <p class="sobre" id="ola"></p>
+    <h2 class="titulo-grande"><span id="nome-aniv"></span><em id="idade-aniv"></em></h2>
+    <p class="lead" id="boas-vindas"></p>
+    <p class="data-hero" id="data-hero"></p>
+
+    <div class="contadores">
+      <div class="vidro contador" id="cont-festa"><p class="rot">Para a festa começar</p><div class="relogio"></div></div>
+      <div class="vidro contador" id="cont-ano"><p class="rot">Para a chegada de 2027</p><div class="relogio"></div></div>
+    </div>
+
+    <div class="acoes" id="acoes-hero">
+      <a class="btn ouro grande" href="#rsvp" data-status="sim">Eu vou!</a>
+      <a class="btn fantasma" href="#rsvp" data-status="nao">Infelizmente, não poderei ir</a>
+    </div>
+    <p class="contagem-pessoas"><b id="n-confirmados">0</b> pessoas já confirmaram</p>
+  </section>
+
+  <section id="depois" class="secao" hidden>
+    <div class="vidro centro">
+      <h2 class="dourado">Obrigado por fazer parte desta noite</h2>
+      <p class="lead">A festa acabou, as memórias ficaram. Aqui estão o álbum, as mensagens e o resultado do quiz.</p>
+      <div class="vidro contador interno" id="cont-capsula-depois"><p class="rot">Para as cápsulas abrirem</p><div class="relogio"></div></div>
+    </div>
+  </section>
+
+  <!-- RSVP -->
+  <section id="rsvp" class="secao" data-recurso="rsvp">
+    <h2 class="titulo-secao"><small>01</small> Você vem?</h2>
+    <p class="sub">Mesmo se não puder vir, responda: isso ajuda muito a organizar comida, bebida e espaço. Você pode mudar a resposta quando quiser.</p>
+    <form id="form-rsvp" class="vidro form" novalidate>
+      <fieldset class="escolha-status">
+        <legend>Sua resposta</legend>
+        <label class="pilula"><input type="radio" name="status" value="sim"><span>🥂 Presença confirmada</span></label>
+        <label class="pilula"><input type="radio" name="status" value="talvez"><span>🤔 Ainda não sei</span></label>
+        <label class="pilula"><input type="radio" name="status" value="nao"><span>💛 Não poderei comparecer</span></label>
+      </fieldset>
+      <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
+      <label id="campo-acomp" hidden>Nome do acompanhante (opcional) <input name="acompanhante" maxlength="80"></label>
+      <label>Restrições alimentares <input name="restricoes" maxlength="300" placeholder="Ex.: sem glúten, vegano, alergia a castanhas"></label>
+      <label>E-mail (opcional, para recuperar seu link) <input type="email" name="email" maxlength="254" autocomplete="email"></label>
+      <label>Observações <textarea name="observacoes" maxlength="600" rows="2"></textarea></label>
+      <label class="check"><input type="checkbox" name="mural_ok"> Pode mostrar meu nome no mural de confirmados</label>
+      <p class="aviso-privado">Recusas, restrições e observações ficam visíveis só para o aniversariante.</p>
+      <button class="btn ouro">Enviar resposta</button>
+      <p class="msg-form" role="status"></p>
+    </form>
+    <div class="vidro">
+      <h3>Quem já confirmou</h3>
+      <ul id="mural-confirmados" class="nomes"></ul>
+    </div>
+  </section>
+
+  <!-- Local -->
+  <section id="local" class="secao">
+    <h2 class="titulo-secao"><small>02</small> Quando e onde</h2>
+    <div class="grade2">
+      <div class="vidro">
+        <p class="rot">Quando</p><p class="destaque" id="quando"></p>
+        <p class="rot mt">Onde</p><p class="destaque" id="local-nome"></p><p id="endereco"></p>
+        <div class="botoes">
+          <button class="btn" id="copiar-end">Copiar endereço</button>
+          <a class="btn" id="link-maps" target="_blank" rel="noopener">Google Maps</a>
+          <a class="btn" id="link-waze" target="_blank" rel="noopener">Waze</a>
+        </div>
+      </div>
+      <div class="vidro">
+        <div id="info-praticas"></div>
+        <p class="rot mt">Adicionar ao calendário</p>
+        <div class="botoes">
+          <a class="btn" id="cal-google" target="_blank" rel="noopener">Google Calendar</a>
+          <a class="btn" href="/api/evento.ics">Apple Calendar</a>
+          <a class="btn" id="cal-outlook" target="_blank" rel="noopener">Outlook</a>
+          <a class="btn" href="/api/evento.ics">Outros (.ics)</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Jantar -->
+  <section id="jantar" class="secao" data-recurso="jantar">
+    <h2 class="titulo-secao"><small>03</small> O que vamos comer?</h2>
+    <p class="sub">Cada um leva um pouquinho e a mesa fica farta. Veja o que já tem e o que está faltando.</p>
+    <div id="faltando" class="faltando"></div>
+    <div class="filtros" id="filtros-pratos" role="group" aria-label="Filtrar por categoria"></div>
+    <div id="lista-pratos" class="cartoes"></div>
+    <details class="vidro" id="caixa-prato">
+      <summary class="btn ouro">+ Vou levar um prato ou bebida</summary>
+      <form id="form-prato" class="form">
+        <input type="hidden" name="id">
+        <label>Categoria <select name="categoria" required></select></label>
+        <label>Nome do prato ou bebida <input name="nome" required maxlength="80"></label>
+        <label>Quem vai levar <input name="quem" required maxlength="80"></label>
+        <label>Quantidade aproximada <input name="quantidade" maxlength="60" placeholder="Ex.: serve 10 pessoas, 2 garrafas"></label>
+        <label>Alergênicos e restrições <input name="alergenicos" maxlength="200" placeholder="Ex.: contém lactose, sem glúten"></label>
+        <label>Descrição <textarea name="descricao" maxlength="400" rows="2"></textarea></label>
+        <label class="campo-foto">Foto (opcional) <input type="file" name="foto" accept="image/*"></label>
+        <p class="aviso-repetido" hidden></p>
+        <div class="botoes"><button class="btn ouro">Salvar</button><button type="button" class="btn fantasma" id="cancelar-prato" hidden>Cancelar edição</button></div>
+        <p class="msg-form" role="status"></p>
+      </form>
+    </details>
+  </section>
+
+  <!-- Quiz -->
+  <section id="quiz" class="secao" data-recurso="quiz">
+    <h2 class="titulo-secao"><small>04</small> Quanto você me conhece?</h2>
+    <div id="quiz-area" class="vidro"></div>
+    <div id="quiz-ranking" class="vidro" hidden></div>
+  </section>
+
+  <!-- Playlist -->
+  <section id="playlist" class="secao" data-recurso="playlist">
+    <h2 class="titulo-secao"><small>05</small> A trilha sonora da nossa virada</h2>
+    <div id="spotify-oficial"></div>
+    <form id="form-musica" class="vidro form linha">
+      <label>Música <input name="titulo" required maxlength="120"></label>
+      <label>Artista <input name="artista" required maxlength="120"></label>
+      <label>Link do Spotify (opcional) <input name="link" type="url" maxlength="300" placeholder="https://open.spotify.com/track/..."></label>
+      <button class="btn ouro">Sugerir</button>
+      <p class="msg-form" role="status"></p>
+    </form>
+    <ol id="lista-musicas" class="musicas"></ol>
+  </section>
+
+  <!-- Mural -->
+  <section id="mural" class="secao" data-recurso="mural">
+    <h2 class="titulo-secao"><small>06</small> Deixe um pedacinho de você nesta noite</h2>
+    <details class="vidro">
+      <summary class="btn ouro">✍️ Escrever uma mensagem</summary>
+      <form id="form-mensagem" class="form">
+        <fieldset class="escolha-status"><legend>Tipo</legend>
+          <label class="pilula"><input type="radio" name="tipo" value="desejo" checked><span>✨ Desejo</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="memoria"><span>😂 Memória engraçada</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="historia"><span>📖 História nossa</span></label>
+          <label class="pilula"><input type="radio" name="tipo" value="carinho"><span>💛 Carinho</span></label>
+        </fieldset>
+        <label>Mensagem <textarea name="texto" required maxlength="1500" rows="4"></textarea></label>
+        <div class="emojis" aria-label="Inserir emoji">
+          <button type="button">🎉</button><button type="button">🥂</button><button type="button">💛</button><button type="button">✨</button><button type="button">😂</button><button type="button">🎂</button><button type="button">🎆</button>
+        </div>
+        <label>Assinatura <input name="autor" maxlength="80"></label>
+        <fieldset class="escolha-status"><legend>Cor do cartão</legend>
+          <label class="pilula"><input type="radio" name="cor" value="ouro" checked><span>Ouro</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="champagne"><span>Champagne</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="noite"><span>Noite</span></label>
+          <label class="pilula"><input type="radio" name="cor" value="rose"><span>Rosé</span></label>
+        </fieldset>
+        <label class="campo-foto">Foto (opcional) <input type="file" name="foto" accept="image/*"></label>
+        <fieldset class="escolha-status"><legend>Quem pode ler</legend>
+          <label class="pilula"><input type="radio" name="publica" value="1" checked><span>🌟 Publicar no mural</span></label>
+          <label class="pilula"><input type="radio" name="publica" value="0"><span>🔒 Só o aniversariante</span></label>
+        </fieldset>
+        <button class="btn ouro">Enviar mensagem</button>
+        <p class="msg-form" role="status"></p>
+      </form>
+    </details>
+    <div id="lista-mensagens" class="mural-cartoes"></div>
+  </section>
+
+  <!-- Cápsula -->
+  <section id="capsula" class="secao capsula" data-recurso="capsula">
+    <h2 class="titulo-secao"><small>07</small> Uma carta para 2028</h2>
+    <div id="capsula-area"></div>
+    <p class="contagem-pessoas"><b id="n-capsulas">0</b> cápsulas já foram seladas</p>
+  </section>
+
+  <!-- Fotos -->
+  <section id="fotos" class="secao" data-recurso="fotos">
+    <h2 class="titulo-secao"><small>08</small> Álbum da noite</h2>
+    <div id="fotos-envio"></div>
+    <div id="lista-fotos" class="galeria"></div>
+  </section>
+
+  <!-- Diversão -->
+  <section id="diversao" class="secao" data-recurso="diversao">
+    <h2 class="titulo-secao"><small>09</small> Diversão</h2>
+    <div class="grade2" id="diversao-area"></div>
+  </section>
+
+  <footer class="rodape">
+    <p>Feito com carinho para uma noite só. <button class="link" id="sair">Sair deste aparelho</button></p>
+    <p class="segredo" id="ovo" aria-hidden="true">✦</p>
+  </footer>
+  </div>
+</main>
+
+<nav class="abas" id="abas" aria-label="Seções" hidden>
+  <a href="#inicio"><span aria-hidden="true">✦</span>Início</a>
+  <a href="#rsvp" data-recurso="rsvp"><span aria-hidden="true">🥂</span>Presença</a>
+  <a href="#jantar" data-recurso="jantar"><span aria-hidden="true">🍽</span>Jantar</a>
+  <a href="#mural" data-recurso="mural"><span aria-hidden="true">💌</span>Mural</a>
+  <a href="#capsula" data-recurso="capsula"><span aria-hidden="true">⏳</span>Cápsula</a>
+  <button id="mais-abas" type="button"><span aria-hidden="true">⋯</span>Mais</button>
+</nav>
+<div id="menu-mais" class="menu-mais vidro" hidden>
+  <a href="#local">📍 Quando e onde</a><a href="#quiz" data-recurso="quiz">🧠 Quiz</a><a href="#playlist" data-recurso="playlist">🎵 Playlist</a>
+  <a href="#fotos" data-recurso="fotos">📸 Fotos</a><a href="#diversao" data-recurso="diversao">🎲 Diversão</a>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<canvas id="confete" aria-hidden="true"></canvas>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
