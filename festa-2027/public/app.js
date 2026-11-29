@@ -254,7 +254,7 @@ async function carregarMensagens() {
     ${m.foto ? `<img src="${m.foto}" alt="Foto enviada por ${esc(m.autor)}" loading="lazy">` : ''}
     <p>${esc(m.texto)}</p><span class="assina">${esc(m.autor)}</span>
     ${m.publica ? `<div class="reacoes">${m.reacoes.map((r) => `<button data-m="${m.id}" data-e="${r.emoji}" aria-pressed="${r.minha}">${ROT_REACAO[r.emoji]}${r.n ? ` <b>${r.n}</b>` : ''}</button>`).join('')}</div>` : ''}
-  </article>`).join('') : '<p class="vazio">O mural está esperando a primeira mensagem.</p>';
+  </article>`).join('') : '';
   $$('#lista-mensagens [data-m]').forEach((b) => b.onclick = async () => { await api(`/api/mensagens/${b.dataset.m}/reacao`, { method: 'POST', body: { emoji: b.dataset.e } }); carregarMensagens(); });
   $$('#lista-mensagens [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua mensagem?')) { await api('/api/mensagens/' + b.dataset.x, { method: 'DELETE' }); carregarMensagens(); } });
 }
