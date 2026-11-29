@@ -15,7 +15,7 @@ const PADRAO = {
   aniversariante: 'Moshik',
   foto: '',
   idade: '',
-  inicio: '2026-12-31T20:00',
+  inicio: '2026-12-31T19:00',
   fim: '2027-01-01T05:00',
   local_nome: 'Casa da Thais e Moshik',
   endereco: 'Alameda Augusto Stellfeld, 1283 - apto 06',
