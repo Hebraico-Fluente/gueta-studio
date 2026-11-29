@@ -109,7 +109,7 @@ ok(!JSON.stringify(bk.j).includes('Querida eu de 2028'), 'backup e painel não c
 ok((await anon('GET', '/api/estado')).j.capsulas >= 1, 'contador público de cápsulas');
 // Calendário
 const ics = await anon('GET', '/api/evento.ics');
-ok(ics.s === 200 && ics.j.includes('DTSTART;TZID=America/Sao_Paulo:20261231T200000') && ics.j.includes('DTEND;TZID=America/Sao_Paulo:20270101T050000'), 'ics com fuso e virada de ano');
+ok(ics.s === 200 && ics.j.includes('DTSTART;TZID=America/Sao_Paulo:20261231T190000') && ics.j.includes('DTEND;TZID=America/Sao_Paulo:20270101T050000'), 'ics com fuso e virada de ano');
 // Segurança geral
 ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'A' }, { Origin: 'https://malicioso.com' })).s === 403, 'escrita de outra origem recusada');
 ok((await ana('GET', '/api/admin/resumo')).s === 401, 'convidado não acessa o painel');
