@@ -13,7 +13,7 @@ const ENQUETES = { 'primeiro-a-dancar': null, 'musica-da-virada': null };
 
 const PADRAO = {
   aniversariante: 'Nome do aniversariante',
-  foto: '',
+  foto: '/aniversariante.jpg',
   idade: '',
   inicio: '2026-12-31T20:00',
   fim: '2027-01-01T05:00',

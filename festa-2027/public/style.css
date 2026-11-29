@@ -419,3 +419,7 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 }
 .titulo-grande .de { display: block; margin: 0 0 2px; font-size: .95rem; }
 @media (min-width: 1024px) { .titulo-grande .de { font-size: 1.05rem; } }
+
+.hero-foto { width: 108px; height: 108px; }
+.hero-foto img { object-position: 50% 40%; }
+@media (min-width: 1024px) { .hero-foto { width: 92px; height: 92px; } }
