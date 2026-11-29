@@ -1,6 +1,6 @@
 name: Publicar a festa 2027
 
-# Publica o site da festa (pasta festa-2027) no Worker "festa-2027".
+# Publica o site da festa (pasta festa-2027) no Worker "festa".
 # Cria sozinha o banco D1 e o espaço R2 na primeira vez e aplica o schema.
 # Segredos deste repositório (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN  (já existe; precisa das permissões Workers, D1 e R2)
