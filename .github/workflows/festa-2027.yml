@@ -6,7 +6,6 @@ name: Publicar a festa 2027
 #   CLOUDFLARE_API_TOKEN  (já existe; precisa das permissões Workers, D1 e R2)
 #   FESTA_ADMIN_PASSWORD  senha do painel /admin.html
 #   FESTA_CAPSULE_KEY     chave das cápsulas. GUARDE uma cópia: sem ela nenhuma cápsula abre em 2028
-#   FESTA_RESEND_API_KEY  (opcional) para os e-mails
 #   CLOUDFLARE_ACCOUNT_ID (opcional) só se o token enxergar mais de uma conta
 on:
   push:
@@ -74,12 +73,10 @@ jobs:
         env:
           SENHA: ${{ secrets.FESTA_ADMIN_PASSWORD }}
           CHAVE: ${{ secrets.FESTA_CAPSULE_KEY }}
-          RESEND: ${{ secrets.FESTA_RESEND_API_KEY }}
         run: |
           W=node_modules/.bin/wrangler
           node -e '
             const o={ADMIN_PASSWORD:process.env.SENHA,CAPSULE_KEY:process.env.CHAVE,SESSION_SECRET:require("crypto").randomBytes(32).toString("base64url")};
-            if(process.env.RESEND) o.RESEND_API_KEY=process.env.RESEND;
             require("fs").writeFileSync("/tmp/segredos.json",JSON.stringify(o));'
           $W secret bulk /tmp/segredos.json
           rm -f /tmp/segredos.json

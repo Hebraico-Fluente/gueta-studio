@@ -13,12 +13,12 @@ const ENQUETES = { 'primeiro-a-dancar': null, 'musica-da-virada': null };
 
 const PADRAO = {
   aniversariante: 'Nome do aniversariante',
-  foto: '',
+  foto: '/aniversariante.jpg',
   idade: '',
   inicio: '2026-12-31T20:00',
   fim: '2027-01-01T05:00',
-  local_nome: 'Local a definir',
-  endereco: 'Endereço completo a definir',
+  local_nome: 'Apartamento 06',
+  endereco: 'Alameda Augusto Stellfeld, 1283 - apto 06',
   como_chegar: '',
   estacionamento: '',
   orientacoes: '',
@@ -55,7 +55,6 @@ const texto = (v, max, obrigatorio = false) => {
   if (s.length > max) throw new Erro(400, `Texto longo demais (máximo de ${max} caracteres).`);
   return s;
 };
-const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
 const normalizar = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 class Erro extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -123,15 +122,6 @@ async function ehAdmin(req, env) {
 }
 async function exigirAdmin(req, env) { if (!(await ehAdmin(req, env))) throw new Erro(401, 'Entre no painel.'); }
 
-// ───────────────────────── e-mail (Resend)
-async function enviarEmail(env, para, assunto, html) {
-  if (!env.RESEND_API_KEY) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to: [para], subject: assunto, html }),
-  });
-  return r.ok;
-}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ───────────────────────── cápsula (AES-GCM, chave derivada do segredo CAPSULE_KEY)
@@ -219,23 +209,6 @@ rota('POST', '/api/nome', async (req, env) => {
 });
 rota('POST', '/api/sair', async () => json({ ok: true }, 200, { 'Set-Cookie': cookie('convite', '', 0) }));
 
-// Recuperar o link por e-mail (resposta igual exista ou não).
-rota('POST', '/api/recuperar-link', async (req, env, ctx) => {
-  await freio(env, 'rec:' + ip(req), 5, 3600);
-  const { email } = await req.json(); const e = texto(email, 254).toLowerCase();
-  if (emailOk(e)) {
-    ctx.waitUntil((async () => {
-      const g = await env.DB.prepare('SELECT id, nome FROM convidados WHERE lower(email) = ? AND papel = ?').bind(e, 'convidado').first();
-      if (!g) return;
-      const t = aleatorio();
-      await env.DB.prepare('UPDATE convidados SET token_hash = ? WHERE id = ?').bind(await sha256(t), g.id).run();
-      const url = new URL(req.url).origin + '/?c=' + t;
-      await enviarEmail(env, e, 'Seu link da festa', `<p>Oi, ${esc(g.nome)}!</p><p>Aqui está o seu link pessoal da festa: <a href="${url}">${url}</a></p><p>O link antigo deixou de valer.</p>`);
-    })());
-  }
-  return json({ ok: true });
-});
-
 // Estado geral: tudo que a página precisa num pedido só.
 rota('GET', '/api/estado', async (req, env) => {
   const c = await config(env); const g = await convidado(req, env); const adm = await ehAdmin(req, env);
@@ -252,7 +225,7 @@ rota('GET', '/api/estado', async (req, env) => {
   return json({
     ...publico,
     local_nome: c.local_nome, endereco: c.endereco, como_chegar: c.como_chegar, estacionamento: c.estacionamento, orientacoes: c.orientacoes, spotify_playlist: c.spotify_playlist,
-    convidado: g ? { id: g.id, nome: g.nome, email: g.email, papel: g.papel, status: g.status, acompanhante: g.acompanhante, acompanhante_permitido: !!g.acompanhante_permitido, restricoes: g.restricoes, observacoes: g.observacoes, mural_ok: !!g.mural_ok } : { id: 0, nome: 'Administrador', papel: 'admin' },
+    convidado: g ? { id: g.id, nome: g.nome, papel: g.papel, status: g.status, acompanhante: g.acompanhante, acompanhante_permitido: !!g.acompanhante_permitido, restricoes: g.restricoes, observacoes: g.observacoes, mural_ok: !!g.mural_ok } : { id: 0, nome: 'Administrador', papel: 'admin' },
   });
 });
 rota('GET', '/api/versao', async (req, env) => json(await env.DB.prepare('SELECT versao FROM mudancas WHERE id = 1').first()));
@@ -263,11 +236,10 @@ rota('POST', '/api/rsvp', async (req, env) => {
   await freio(env, 'rsvp:' + g.id, 20, 3600);
   const b = await req.json();
   if (!['sim', 'talvez', 'nao'].includes(b.status)) throw new Erro(400, 'Escolha uma resposta.');
-  const nome = texto(b.nome, 80, true); const email = texto(b.email, 254).toLowerCase();
-  if (email && !emailOk(email)) throw new Erro(400, 'E-mail inválido.');
+  const nome = texto(b.nome, 80, true);
   const acomp = g.acompanhante_permitido && b.status === 'sim' ? texto(b.acompanhante, 80) : '';
-  await env.DB.prepare(`UPDATE convidados SET nome=?, email=?, status=?, acompanhante=?, restricoes=?, observacoes=?, mural_ok=?, respondido_em=datetime('now') WHERE id=?`)
-    .bind(nome, email || null, b.status, acomp || null, texto(b.restricoes, 300), texto(b.observacoes, 600), b.mural_ok ? 1 : 0, g.id).run();
+  await env.DB.prepare(`UPDATE convidados SET nome=?, status=?, acompanhante=?, restricoes=?, observacoes=?, mural_ok=?, respondido_em=datetime('now') WHERE id=?`)
+    .bind(nome, b.status, acomp || null, texto(b.restricoes, 300), texto(b.observacoes, 600), b.mural_ok ? 1 : 0, g.id).run();
   await mudou(env); return json({ ok: true });
 });
 rota('GET', '/api/confirmados', async (req, env) => {
@@ -430,23 +402,20 @@ rota('POST', '/api/mensagens/:id/reacao', async (req, env, p) => {
 // Cápsula do tempo
 rota('GET', '/api/capsula', async (req, env) => {
   const g = await exigirConvidado(req, env);
-  const cap = await env.DB.prepare('SELECT selada_em, lembrete, email FROM capsulas WHERE convidado_id=?').bind(g.id).first();
-  return json({ selada: !!cap, selada_em: cap?.selada_em, lembrete: !!cap?.lembrete, abertura: ABERTURA_CAPSULAS, aberta: Date.now() >= ABERTURA_CAPSULAS });
+  const cap = await env.DB.prepare('SELECT selada_em FROM capsulas WHERE convidado_id=?').bind(g.id).first();
+  return json({ selada: !!cap, selada_em: cap?.selada_em, abertura: ABERTURA_CAPSULAS, aberta: Date.now() >= ABERTURA_CAPSULAS });
 });
-rota('POST', '/api/capsula', async (req, env, _p, ctx) => {
+rota('POST', '/api/capsula', async (req, env) => {
   const g = await exigirConvidado(req, env); if (g.papel !== 'convidado') throw new Erro(403, 'Somente convidados.');
   await freio(env, 'cap:' + g.id, 5, 3600);
   const b = await req.json(); const carta = texto(b.carta, 12000, true);
   const respostas = Object.fromEntries(Object.entries(b.respostas || {}).slice(0, 10).map(([k, v]) => [texto(k, 120), texto(v, 1500)]));
-  const lembrete = !!b.lembrete; const email = texto(b.email, 254).toLowerCase();
-  if (lembrete && (!emailOk(email) || !b.consentimento)) throw new Erro(400, 'Para o lembrete, informe um e-mail válido e marque o consentimento.');
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cifra = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('capsula:' + g.id) }, await chaveCapsula(env), enc.encode(JSON.stringify({ carta, respostas, nome: g.nome })));
   const codigo = aleatorio(9).toUpperCase().replace(/[^A-Z0-9]/g, 'X').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-');
-  const r = await env.DB.prepare('INSERT OR IGNORE INTO capsulas (convidado_id, cifra, iv, recuperacao_hash, email, lembrete) VALUES (?,?,?,?,?,?)')
-    .bind(g.id, b64u(cifra), b64u(iv), await sha256('rec:' + codigo), lembrete ? email : null, lembrete ? 1 : 0).run();
+  const r = await env.DB.prepare('INSERT OR IGNORE INTO capsulas (convidado_id, cifra, iv, recuperacao_hash) VALUES (?,?,?,?)')
+    .bind(g.id, b64u(cifra), b64u(iv), await sha256('rec:' + codigo)).run();
   if (!r.meta.changes) throw new Erro(409, 'Sua cápsula já está selada.');
-  if (lembrete) ctx.waitUntil(enviarEmail(env, email, 'Sua cápsula do tempo foi selada', `<p>Oi, ${esc(g.nome)}!</p><p>Sua carta para o futuro está guardada até <b>1º de janeiro de 2028</b>. Nesse dia mandaremos um lembrete para este e-mail.</p><p>Seu código de recuperação: <b>${codigo}</b></p>`));
   await mudou(env); return json({ ok: true, codigo });
 });
 // Ler a cápsula: só a partir de 01/01/2028, com o cookie do dono ou com o código de recuperação.
@@ -549,7 +518,7 @@ rota('POST', '/api/admin/sair', async () => json({ ok: true }, 200, { 'Set-Cooki
 rota('GET', '/api/admin/resumo', async (req, env) => {
   await exigirAdmin(req, env); const c = await config(env);
   const q = (s) => env.DB.prepare(s).first();
-  const { results: convidados } = await env.DB.prepare('SELECT id, nome, email, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em FROM convidados ORDER BY nome').all();
+  const { results: convidados } = await env.DB.prepare('SELECT id, nome, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em FROM convidados ORDER BY nome').all();
   const { results: pratos } = await env.DB.prepare('SELECT categoria, count(*) n FROM pratos GROUP BY categoria').all();
   return json({
     config: c, fase: fase(c), convidados,
@@ -560,7 +529,7 @@ rota('GET', '/api/admin/resumo', async (req, env) => {
       pratos: Object.fromEntries(CATEGORIAS.map((k) => [k, pratos.find((p) => p.categoria === k)?.n || 0])),
       mensagens: (await q('SELECT count(*) n FROM mensagens')).n, fotos: (await q('SELECT count(*) n FROM fotos')).n,
       musicas: (await q('SELECT count(*) n FROM musicas')).n, capsulas: (await q('SELECT count(*) n FROM capsulas')).n,
-      capsulas_lembrete: (await q('SELECT count(*) n FROM capsulas WHERE lembrete=1')).n, quiz: (await q('SELECT count(*) n FROM tentativas WHERE fim_ms IS NOT NULL')).n,
+      quiz: (await q('SELECT count(*) n FROM tentativas WHERE fim_ms IS NOT NULL')).n,
       brindes: (await q('SELECT count(*) n FROM brindes')).n,
     },
   });
@@ -593,15 +562,15 @@ rota('POST', '/api/admin/convidados', async (req, env) => {
   const nomes = Array.isArray(b.nomes) ? b.nomes : [b.nome]; const criados = [];
   for (const n of nomes.slice(0, 200)) {
     const nome = texto(n, 80); if (!nome) continue; const t = aleatorio();
-    await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido, email) VALUES (?,?,?,?,?)')
-      .bind(await sha256(t), nome, b.papel === 'tv' ? 'tv' : 'convidado', b.acompanhante_permitido ? 1 : 0, emailOk(texto(b.email, 254)) ? b.email.toLowerCase() : null).run();
+    await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido) VALUES (?,?,?,?)')
+      .bind(await sha256(t), nome, b.papel === 'tv' ? 'tv' : 'convidado', b.acompanhante_permitido ? 1 : 0).run();
     criados.push({ nome, link: (new URL(req.url).origin) + (b.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
   }
   await mudou(env); return json({ criados });
 });
 rota('PUT', '/api/admin/convidados/:id', async (req, env, p) => {
   await exigirAdmin(req, env); const b = await req.json();
-  await env.DB.prepare('UPDATE convidados SET nome=?, acompanhante_permitido=?, email=? WHERE id=?').bind(texto(b.nome, 80, true), b.acompanhante_permitido ? 1 : 0, texto(b.email, 254).toLowerCase() || null, Number(p.id)).run();
+  await env.DB.prepare('UPDATE convidados SET nome=?, acompanhante_permitido=? WHERE id=?').bind(texto(b.nome, 80, true), b.acompanhante_permitido ? 1 : 0, Number(p.id)).run();
   await mudou(env); return json({ ok: true });
 });
 rota('POST', '/api/admin/convidados/:id/novo-link', async (req, env, p) => {
@@ -644,7 +613,7 @@ rota('POST', '/api/admin/moderar', async (req, env) => {
   await env.DB.prepare(`UPDATE ${tipo} SET ${campo}=? WHERE id=?`).bind(valor ? 1 : 0, Number(id)).run(); await mudou(env); return json({ ok: true });
 });
 const EXPORTS = {
-  convidados: "SELECT nome, email, CASE status WHEN 'sim' THEN 'Confirmado' WHEN 'talvez' THEN 'Ainda não sei' WHEN 'nao' THEN 'Não vai' ELSE 'Sem resposta' END status, acompanhante, restricoes, observacoes, respondido_em FROM convidados WHERE papel='convidado' ORDER BY nome",
+  convidados: "SELECT nome, CASE status WHEN 'sim' THEN 'Confirmado' WHEN 'talvez' THEN 'Ainda não sei' WHEN 'nao' THEN 'Não vai' ELSE 'Sem resposta' END status, acompanhante, restricoes, observacoes, respondido_em FROM convidados WHERE papel='convidado' ORDER BY nome",
   pratos: 'SELECT categoria, nome, quem, quantidade, alergenicos, descricao FROM pratos ORDER BY categoria',
   mensagens: "SELECT autor, tipo, CASE publica WHEN 1 THEN 'Pública' ELSE 'Privada' END visibilidade, texto, criado_em FROM mensagens ORDER BY id",
   musicas: 'SELECT m.titulo, m.artista, m.link, (SELECT count(*) FROM votos_musica v WHERE v.musica_id=m.id) votos, m.aprovada FROM musicas m ORDER BY votos DESC',
@@ -681,12 +650,6 @@ rota('POST', '/api/admin/restaurar', async (req, env) => {
   }
   await env.DB.batch(stmts); await mudou(env); return json({ ok: true, comandos: stmts.length });
 });
-rota('POST', '/api/admin/testar-email', async (req, env) => {
-  await exigirAdmin(req, env); const { email } = await req.json(); if (!emailOk(email || '')) throw new Erro(400, 'E-mail inválido.');
-  const ok = await enviarEmail(env, email, 'Teste da festa', '<p>O envio de e-mails está funcionando.</p>');
-  return json({ ok, configurado: !!env.RESEND_API_KEY });
-});
-
 // ───────────────────────── tarefa agendada (todo dia)
 async function agendada(env) {
   // 1) backup diário no R2 (guarda 60 dias)
@@ -694,16 +657,7 @@ async function agendada(env) {
   await env.FOTOS.put(`backups/${hoje}.json`, JSON.stringify(await backup(env)), { httpMetadata: { contentType: 'application/json' } });
   const lista = await env.FOTOS.list({ prefix: 'backups/' });
   for (const o of lista.objects) if (Date.parse(o.key.slice(8, 18)) < Date.now() - 60 * 864e5) await env.FOTOS.delete(o.key);
-  // 2) lembrete das cápsulas, a partir de 01/01/2028
-  if (Date.now() >= ABERTURA_CAPSULAS) {
-    const c = await config(env); const url = c.url_site || '';
-    const { results } = await env.DB.prepare('SELECT c.id, c.email, g.nome FROM capsulas c JOIN convidados g ON g.id=c.convidado_id WHERE c.lembrete=1 AND c.lembrete_enviado=0 LIMIT 50').all();
-    for (const r of results) {
-      const ok = await enviarEmail(env, r.email, 'Chegou o dia: sua cápsula do tempo abriu!', `<p>Oi, ${esc(r.nome)}!</p><p>Há um ano você escreveu uma carta para quem você seria hoje. Ela já pode ser lida: <a href="${url}/#capsula">${url}/#capsula</a></p><p>Se o link pessoal não funcionar, use o código de recuperação que você recebeu ao selar.</p>`);
-      if (ok) await env.DB.prepare('UPDATE capsulas SET lembrete_enviado=1 WHERE id=?').bind(r.id).run();
-    }
-  }
-  // 3) faxina do freio
+  // 2) faxina do freio
   await env.DB.prepare('DELETE FROM limites WHERE janela < ?').bind(Math.floor(Date.now() / 1000 / 86400) - 2).run().catch(() => {});
 }
 

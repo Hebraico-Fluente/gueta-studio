@@ -99,14 +99,13 @@ const mu = (await bia('GET', '/api/musicas')).j[0];
 await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`);
 ok((await bia('GET', '/api/musicas')).j[0].votos === 1, 'voto é um por pessoa (alterna)');
 // Cápsula
-const cap = await ana('POST', '/api/capsula', { carta: 'Querida eu de 2028', respostas: { 'Sonho?': 'Viajar' }, lembrete: true, email: 'ana@exemplo.com', consentimento: true });
+const cap = await ana('POST', '/api/capsula', { carta: 'Querida eu de 2028', respostas: { 'Sonho?': 'Viajar' } });
 ok(cap.s === 200 && /^[A-Z0-9-]{14}$/.test(cap.j.codigo), 'cápsula selada com código de recuperação');
 ok((await ana('POST', '/api/capsula', { carta: 'outra' })).s === 409, 'cápsula não é selada duas vezes');
 ok((await ana('POST', '/api/capsula/abrir', {})).s === 423, 'dona não abre antes de 2028');
 ok((await anon('POST', '/api/capsula/abrir', { codigo: cap.j.codigo })).s === 423, 'código não abre antes de 2028');
 const bk = await adm('GET', '/api/admin/backup');
 ok(!JSON.stringify(bk.j).includes('Querida eu de 2028'), 'backup e painel não contêm a carta em claro');
-ok((await bia('POST', '/api/capsula', { carta: 'x', lembrete: true, email: 'b@b.com' })).s === 400, 'lembrete exige consentimento');
 ok((await anon('GET', '/api/estado')).j.capsulas >= 1, 'contador público de cápsulas');
 // Calendário
 const ics = await anon('GET', '/api/evento.ics');
