@@ -26,6 +26,7 @@ const PADRAO = {
   url_site: '',
   spotify_playlist: '',
   brinde_quiz: 'Um brinde especial do aniversariante',
+  acesso_aberto: '1',        // 1 = quem abrir o endereço entra direto (sem link pessoal)
   codigo_aberto: '',          // código para auto-cadastro (vazio = só links individuais)
   fase_manual: '',            // '', antes, durante, depois
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
@@ -188,7 +189,16 @@ const rota = (metodo, padrao, fn) => rotas.push({ metodo, re: new RegExp('^' + p
 // Entrar com o link do convite: troca o token da URL por um cookie HttpOnly.
 rota('POST', '/api/entrar', async (req, env) => {
   await freio(env, 'entrar:' + ip(req), 30, 600);
-  const { token, codigo, nome } = await req.json();
+  const { token, codigo, nome, auto } = await req.json();
+  if (auto) {
+    // Acesso aberto: cria um convidado anônimo na primeira visita. O nome vem depois, em /api/nome ou no RSVP.
+    const c = await config(env);
+    if (c.acesso_aberto !== '1') throw new Erro(403, 'Este convite é pessoal. Abra o link que você recebeu.');
+    await freio(env, 'auto:' + ip(req), 80, 3600); // generoso: vários convidados compartilham o Wi-Fi da festa
+    const t = aleatorio();
+    await env.DB.prepare('INSERT INTO convidados (token_hash, nome) VALUES (?, ?)').bind(await sha256(t), 'Convidado').run();
+    return json({ ok: true }, 200, { 'Set-Cookie': cookie('convite', t, 60 * 60 * 24 * 800) });
+  }
   if (token) {
     const g = await env.DB.prepare('SELECT id FROM convidados WHERE token_hash = ?').bind(await sha256(String(token))).first();
     if (!g) throw new Erro(404, 'Convite não encontrado. Confira o link que você recebeu.');
@@ -200,6 +210,12 @@ rota('POST', '/api/entrar', async (req, env) => {
   const t = aleatorio();
   await env.DB.prepare('INSERT INTO convidados (token_hash, nome) VALUES (?, ?)').bind(await sha256(t), texto(nome, 80, true)).run();
   return json({ ok: true, token: t }, 200, { 'Set-Cookie': cookie('convite', t, 60 * 60 * 24 * 800) });
+});
+rota('POST', '/api/nome', async (req, env) => {
+  const g = await exigirConvidado(req, env); await freio(env, 'nome:' + g.id, 20, 3600);
+  const { nome } = await req.json();
+  await env.DB.prepare('UPDATE convidados SET nome=? WHERE id=?').bind(texto(nome, 80, true), g.id).run();
+  await mudou(env); return json({ ok: true });
 });
 rota('POST', '/api/sair', async () => json({ ok: true }, 200, { 'Set-Cookie': cookie('convite', '', 0) }));
 
@@ -229,7 +245,7 @@ rota('GET', '/api/estado', async (req, env) => {
   const publico = {
     aniversariante: c.aniversariante, foto: c.foto, idade: c.idade, inicio: c.inicio, fim: c.fim, boas_vindas: c.boas_vindas,
     recursos: c.recursos, fase: fase(c), agora: Date.now(), abertura_capsulas: ABERTURA_CAPSULAS, versao: v.versao,
-    cadastro_aberto: !!c.codigo_aberto, confirmados: (conf.n || 0) + (conf.a || 0), capsulas: caps.n,
+    cadastro_aberto: !!c.codigo_aberto, acesso_aberto: c.acesso_aberto === '1', confirmados: (conf.n || 0) + (conf.a || 0), capsulas: caps.n,
     quiz: { estado: c.quiz_estado, ranking: c.quiz_ranking_visivel === '1', vencedor: c.quiz_vencedor_revelado === '1', brinde: c.brinde_quiz },
   };
   if (!g && !adm) return json({ ...publico, convidado: null });

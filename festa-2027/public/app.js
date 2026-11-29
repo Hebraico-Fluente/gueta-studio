@@ -25,6 +25,9 @@ async function iniciar() {
     history.replaceState(null, '', location.pathname + location.hash); // o token sai da barra de endereço
   }
   E = await api('/api/estado'); defasagem = E.agora - Date.now(); versao = E.versao;
+  if (!E.convidado && E.acesso_aberto) { // acesso aberto: entra direto, sem link pessoal
+    try { await api('/api/entrar', { method: 'POST', body: { auto: true } }); E = await api('/api/estado'); defasagem = E.agora - Date.now(); versao = E.versao; } catch (e) { toast(e.message); }
+  }
   const ab = $('#abertura');
   if (sessionStorage.getItem('abriu') || calmo) ab.remove();
   else $('#abrir-convite').onclick = () => { ab.classList.add('saiu'); sessionStorage.setItem('abriu', 1); ceuFx.explodir(); setTimeout(() => ab.remove(), 1000); };
@@ -60,7 +63,9 @@ let pararRelogios = [];
 function pintarGeral() {
   const g = E.convidado, f = E.fase;
   $('#fase-selo').textContent = { antes: 'Contagem regressiva', durante: 'A festa é agora', depois: 'Memórias' }[f];
-  $('#ola').textContent = g.nome ? `Olá, ${g.nome.split(' ')[0]}` : 'Você está convidado';
+  $('#ola').textContent = g.nome && g.nome !== 'Convidado' ? `Olá, ${g.nome.split(' ')[0]}` : 'Você está convidado';
+  const fn = $('#form-nome'); fn.hidden = g.nome !== 'Convidado' || g.papel === 'admin';
+  fn.onsubmit = (e) => { e.preventDefault(); enviar(fn, async () => { await api('/api/nome', { method: 'POST', body: { nome: fn.nome.value } }); E = await api('/api/estado'); fn.hidden = true; pintarGeral(); ligarNomes(); }); };
   $('#nome-aniv').textContent = E.aniversariante; $('#idade-aniv').textContent = E.idade ? `${E.idade} anos` : '';
   $('#boas-vindas').textContent = E.boas_vindas;
   if (E.foto) { $('#foto-aniv').src = E.foto; $('#foto-aniv').alt = 'Foto de ' + E.aniversariante; $('#foto-aniv').hidden = false; $('#foto-inicial').hidden = true; }
@@ -106,7 +111,7 @@ function pintarLocal() {
 // ───── formulários
 function ligarFormularios() {
   const fr = $('#form-rsvp'), g = E.convidado;
-  fr.nome.value = g.nome || ''; fr.email.value = g.email || ''; fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || ''; fr.mural_ok.checked = g.mural_ok;
+  fr.nome.value = g.nome === 'Convidado' ? '' : (g.nome || ''); fr.email.value = g.email || ''; fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || ''; fr.mural_ok.checked = g.mural_ok;
   if (g.status) fr.querySelector(`[value=${g.status}]`).checked = true;
   const acomp = () => { $('#campo-acomp').hidden = !(g.acompanhante_permitido && fr.status.value === 'sim'); };
   fr.addEventListener('change', acomp); acomp();
@@ -123,7 +128,7 @@ function ligarFormularios() {
   // jantar
   const fp = $('#form-prato');
   fp.categoria.innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  fp.quem.value = g.nome || '';
+  fp.quem.value = g.nome === 'Convidado' ? '' : (g.nome || '');
   fp.nome.addEventListener('input', () => { const n = normal(fp.nome.value); const rep = n && pratos.find((p) => normal(p.nome) === n && String(p.id) !== fp.id.value);
     const a = $('.aviso-repetido', fp); a.hidden = !rep; if (rep) a.textContent = `Atenção: "${rep.nome}" já vai ser levado por ${rep.quem}. Que tal outra coisa?`; });
   fp.onsubmit = (e) => { e.preventDefault(); enviar(fp, async () => {
@@ -138,7 +143,7 @@ function ligarFormularios() {
   fm.onsubmit = (e) => { e.preventDefault(); enviar(fm, async () => { await api('/api/musicas', { method: 'POST', body: { titulo: fm.titulo.value, artista: fm.artista.value, link: fm.link.value } }); fm.reset(); msgForm(fm, 'Sugestão enviada!'); carregarMusicas(); }); };
 
   // mensagem
-  const fg = $('#form-mensagem'); fg.autor.value = g.nome || '';
+  const fg = $('#form-mensagem'); fg.autor.value = g.nome === 'Convidado' ? '' : (g.nome || '');
   fg.onsubmit = (e) => { e.preventDefault(); enviar(fg, async () => {
     await api('/api/mensagens', { method: 'POST', body: { tipo: fg.tipo.value, texto: fg.texto.value, autor: fg.autor.value, cor: fg.cor.value, publica: fg.publica.value === '1', foto: await reduzir(fg.foto.files[0], 1200) } });
     const pub = fg.publica.value === '1'; fg.texto.value = ''; fg.foto.value = ''; msgForm(fg, pub ? 'Mensagem publicada no mural!' : 'Mensagem enviada só para o aniversariante.');
@@ -152,6 +157,7 @@ function ligarFormularios() {
 const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function limparPrato() { const f = $('#form-prato'); f.reset(); f.id.value = ''; f.quem.value = E.convidado.nome || ''; $('#cancelar-prato').hidden = true; $('.campo-foto', f).hidden = false; $('.aviso-repetido', f).hidden = true; $('#caixa-prato').open = false; msgForm(f, ''); }
 
+function ligarNomes() { const n = E.convidado.nome; $('#form-rsvp').nome.value = n; $('#form-prato').quem.value = n; $('#form-mensagem').autor.value = n; }
 // ───── RSVP
 async function carregarConfirmados() {
   const l = await api('/api/confirmados').catch(() => []);

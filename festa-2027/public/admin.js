@@ -67,10 +67,12 @@ function evento(el) {
     <h3 class="mt">Outros</h3>${campo('url_site', 'Endereço público do site (usado no QR Code e no calendário)', 'url')}${campo('spotify_playlist', 'Link da playlist oficial no Spotify', 'url')}
     ${campo('brinde_quiz', 'Prêmio do quiz')}${campo('codigo_aberto', 'Código da festa para auto-cadastro (vazio = só links individuais)')}
     <button class="btn ouro">Salvar</button></form>
+    <div class="vidro"><h3>Acesso</h3><label class="check"><input type="checkbox" id="acesso-aberto" ${c.acesso_aberto === '1' ? 'checked' : ''}> Abrir para todos: quem tiver o endereço entra direto, sem link pessoal</label><p class="sub">Desmarque para voltar ao modo "só com link individual".</p></div>
     <div class="vidro"><h3>Foto do aniversariante</h3><input type="file" id="foto" accept="image/*"> <button class="btn mt" id="enviar-foto">Enviar foto</button></div>
     <div class="vidro"><h3>Funcionalidades ligadas</h3><div class="recursos">${Object.entries(RECURSOS).map(([k, v]) => `<label class="check"><input type="checkbox" data-r="${k}" ${c.recursos[k] ? 'checked' : ''}> ${v}</label>`).join('')}</div><button class="btn ouro mt" id="salvar-rec">Salvar funcionalidades</button></div>
     <div class="vidro"><h3>E-mail (lembretes)</h3><p class="sub">Teste o envio pela Resend.</p><form id="f-mail" class="form linha"><label>E-mail <input type="email" name="email" required></label><button class="btn">Enviar teste</button></form></div>`;
   $('#f-evento').onsubmit = (e) => { e.preventDefault(); salvarConfig(Object.fromEntries(new FormData(e.target))).catch((er) => toast(er.message)); };
+  $('#acesso-aberto').onchange = (e) => salvarConfig({ acesso_aberto: e.target.checked ? '1' : '0' });
   $('#enviar-foto').onclick = async () => { const f = $('#foto').files[0]; if (!f) return; await api('/api/admin/foto-perfil', { method: 'POST', body: { foto: await reduzir(f, 800) } }); toast('Foto atualizada!'); };
   $('#salvar-rec').onclick = () => salvarConfig({ recursos: Object.fromEntries($$('[data-r]').map((i) => [i.dataset.r, i.checked ? 1 : 0])) });
   $('#f-mail').onsubmit = async (e) => { e.preventDefault(); const r = await api('/api/admin/testar-email', { method: 'POST', body: { email: e.target.email.value } }); toast(r.ok ? 'E-mail enviado!' : r.configurado ? 'A Resend recusou o envio. Confira o domínio.' : 'Falta configurar RESEND_API_KEY.'); };
