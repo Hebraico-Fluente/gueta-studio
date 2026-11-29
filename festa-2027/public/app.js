@@ -83,7 +83,7 @@ function pintarGeral() {
   // recursos ligados e desligados pelo painel
   $$('[data-recurso]').forEach((el) => { el.hidden = !E.recursos[el.dataset.recurso]; });
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
-  $('#depois').hidden = f !== 'depois'; $('#acoes-hero').hidden = f === 'depois'; $('#inicio').hidden = f === 'depois';
+  $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
   const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'mural', 'quiz', 'capsula', 'fotos', 'diversao']
     : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'mural', 'playlist', 'local', 'diversao', 'jantar']
@@ -95,10 +95,8 @@ function pintarGeral() {
 function pintarContadores() {
   pararRelogios.forEach((p) => p()); pararRelogios = [];
   pararRelogios.push(relogio($('#cont-festa .relogio'), instante(E.inicio), defasagem, 'A festa começou!'));
-  pararRelogios.push(relogio($('#cont-ano .relogio'), Date.parse('2027-01-01T00:00:00-03:00'), defasagem, 'Feliz 2027!'));
   pararRelogios.push(relogio($('#cont-capsula-depois .relogio'), E.abertura_capsulas, defasagem, 'As cápsulas abriram!'));
-  $('#n-confirmados').textContent = E.confirmados; $('#n-capsulas').textContent = E.capsulas;
-  $('#n-confirmados').nextSibling.textContent = E.confirmados === 1 ? ' pessoa já confirmou' : ' pessoas já confirmaram';
+  $('#n-capsulas').textContent = E.capsulas;
   $('#n-capsulas').nextSibling.textContent = E.capsulas === 1 ? ' cápsula já foi selada' : ' cápsulas já foram seladas';
   const virada = Date.parse('2027-01-01T00:00:00-03:00') - (Date.now() + defasagem);
   if (virada > 0 && virada < 864e5) { clearTimeout(pintarContadores.v); pintarContadores.v = setTimeout(() => { ceuFx.ligarFogos(true); confete($('#confete'), 5000); toast('Feliz 2027!'); setTimeout(() => ceuFx.ligarFogos(false), 60000); }, virada); }
@@ -256,7 +254,7 @@ async function carregarMensagens() {
     ${m.foto ? `<img src="${m.foto}" alt="Foto enviada por ${esc(m.autor)}" loading="lazy">` : ''}
     <p>${esc(m.texto)}</p><span class="assina">${esc(m.autor)}</span>
     ${m.publica ? `<div class="reacoes">${m.reacoes.map((r) => `<button data-m="${m.id}" data-e="${r.emoji}" aria-pressed="${r.minha}">${ROT_REACAO[r.emoji]}${r.n ? ` <b>${r.n}</b>` : ''}</button>`).join('')}</div>` : ''}
-  </article>`).join('') : '<p class="vazio">O mural está esperando a primeira mensagem.</p>';
+  </article>`).join('') : '';
   $$('#lista-mensagens [data-m]').forEach((b) => b.onclick = async () => { await api(`/api/mensagens/${b.dataset.m}/reacao`, { method: 'POST', body: { emoji: b.dataset.e } }); carregarMensagens(); });
   $$('#lista-mensagens [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua mensagem?')) { await api('/api/mensagens/' + b.dataset.x, { method: 'DELETE' }); carregarMensagens(); } });
 }

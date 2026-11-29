@@ -66,11 +66,6 @@
 
     <div class="contadores">
       <div class="vidro contador" id="cont-festa"><p class="rot">Para a festa começar</p><div class="relogio"></div></div>
-      <div class="vidro contador" id="cont-ano"><p class="rot">Para a chegada de 2027</p><div class="relogio"></div></div>
-    </div>
-
-    <div class="acoes" id="acoes-hero">
-      <a class="btn ouro grande" id="btn-rsvp" href="#rsvp">Confirmar presença</a>
     </div>
   </section>
 
@@ -95,7 +90,7 @@
       </fieldset>
       <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
       <label id="campo-acomp" hidden>Nome do acompanhante (opcional) <input name="acompanhante" maxlength="80"></label>
-      <label>Restrições alimentares <input name="restricoes" maxlength="300" placeholder="Ex.: sem glúten, vegano, alergia a castanhas"></label>
+      <label>Restrições alimentares <input name="restricoes" maxlength="300"></label>
       <label>Observações <textarea name="observacoes" maxlength="600" rows="2"></textarea></label>
       <label class="check"><input type="checkbox" name="mural_ok"> Pode mostrar meu nome no mural de confirmados</label>
       <p class="aviso-privado">Recusas, restrições e observações ficam visíveis só para o aniversariante.</p>
@@ -103,7 +98,7 @@
       <p class="msg-form" role="status"></p>
     </form>
     <div class="vidro">
-      <h3>Quem já confirmou <small class="contagem-pessoas"><b id="n-confirmados">0</b> pessoas</small></h3>
+      <h3>Quem já confirmou</h3>
       <ul id="mural-confirmados" class="nomes"></ul>
     </div>
   </section>
