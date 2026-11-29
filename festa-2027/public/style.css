@@ -290,3 +290,5 @@ legend { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; }
 .rodape { font-size: .78rem; letter-spacing: .04em; }
 .pilula, .campo-foto input, label input, label textarea, label select { text-transform: none; letter-spacing: 0; }
 input[type=file]::file-selector-button { font: 600 .8rem var(--sans); color: var(--ouro2); background: transparent; border: 1px solid var(--borda); border-radius: 99px; padding: 8px 14px; margin-right: 12px; cursor: pointer; }
+
+.nome-card { max-width: 420px; margin: 18px auto 6px; text-align: left; }
