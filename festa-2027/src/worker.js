@@ -17,7 +17,7 @@ const PADRAO = {
   idade: '',
   inicio: '2026-12-31T19:00',
   fim: '2027-01-01T05:00',
-  local_nome: 'Casa da Thais e Moshik',
+  local_nome: 'Casa da Thaís e Moshik',
   endereco: 'Alameda Augusto Stellfeld, 1283 - apto 06',
   como_chegar: '',
   estacionamento: '',
