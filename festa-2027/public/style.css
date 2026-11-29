@@ -429,3 +429,5 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 .rot.mt { margin-top: 24px; }
 .fonte { margin: 10px 0 0; font-size: .82rem; }
 .selo:empty { display: none; }
+
+.sobre:empty { display: none; }

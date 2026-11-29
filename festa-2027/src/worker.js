@@ -674,7 +674,10 @@ export default {
         }
         throw new Erro(404, 'Rota inexistente.');
       }
-      return blindar(await env.ASSETS.fetch(req));
+      // Páginas, scripts e estilos sempre revalidam: quem abre depois de uma atualização vê a versão nova.
+      const r = blindar(await env.ASSETS.fetch(req));
+      if (/^(text\/(html|css)|(application|text)\/javascript)/.test(r.headers.get('Content-Type') || '')) r.headers.set('Cache-Control', 'no-cache');
+      return r;
     } catch (e) {
       if (e instanceof Erro) return blindar(json({ erro: e.message }, e.status));
       if (e instanceof SyntaxError) return blindar(json({ erro: 'Pedido inválido.' }, 400));

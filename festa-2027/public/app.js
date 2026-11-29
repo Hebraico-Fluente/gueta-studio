@@ -73,7 +73,7 @@ let pararRelogios = [];
 function pintarGeral() {
   const g = E.convidado, f = E.fase;
   $('#fase-selo').textContent = { antes: 'Contagem regressiva', durante: 'A festa é agora', depois: 'Memórias' }[f];
-  $('#ola').textContent = g.nome && g.nome !== 'Convidado' ? `Olá, ${g.nome.split(' ')[0]}` : 'Você está convidado';
+  $('#ola').textContent = g.nome && g.nome !== 'Convidado' ? `Olá, ${g.nome.split(' ')[0]}` : '';
   $('#nome-aniv').textContent = E.aniversariante; $('#idade-aniv').textContent = E.idade ? `${E.idade} anos` : '';
   $('#boas-vindas').textContent = E.boas_vindas;
   if (E.foto) { $('#foto-aniv').src = E.foto; $('#foto-aniv').alt = 'Foto de ' + E.aniversariante; $('#foto-aniv').hidden = false; $('#foto-inicial').hidden = true; }
