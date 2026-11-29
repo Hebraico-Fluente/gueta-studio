@@ -427,3 +427,4 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 .contadores { grid-template-columns: 1fr; max-width: 440px; }
 @media (min-width: 1024px) { .contadores { max-width: 520px; } }
 .rot.mt { margin-top: 24px; }
+.fonte { margin: 10px 0 0; font-size: .82rem; }

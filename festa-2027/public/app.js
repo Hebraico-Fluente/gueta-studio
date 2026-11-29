@@ -311,16 +311,14 @@ async function carregarFotos() {
 }
 
 // ───── diversão
-const PREVISOES = ['Em 2027 você vai rir tanto que vai faltar ar, pelo menos três vezes.', 'Uma viagem inesperada está no seu caminho.', '2027 traz uma amizade nova que vai durar anos.', 'Você vai aprender algo que nunca imaginou aprender.', 'Prepare-se: uma notícia boa chega antes do Carnaval.', 'Seu talento escondido vai aparecer em público.', 'Você finalmente vai tirar aquele plano da gaveta.', 'Uma mesa farta e boas companhias marcam o seu ano.', 'Você vai dançar mais do que em 2026 inteiro.', 'Coragem é a palavra do seu ano.'];
 const POSITIVAS = ['Que 2027 seja leve onde 2026 pesou.', 'Você merece tudo de bonito que está por vir.', 'Novo ano, nova coragem.', 'Que não faltem motivos para brindar.', 'O melhor ainda está por vir, e você vai estar lá.', 'Que cada dia de 2027 tenha um pouquinho de festa.', 'Que os seus planos encontrem portas abertas.'];
 async function carregarDiversao() {
   const r = E.recursos, el = $('#diversao-area'); const blocos = [];
-  if (r.previsoes) blocos.push(`<div class="vidro"><h3>Sua previsão para 2027</h3><p class="previsao" id="previsao">Toque para revelar o que 2027 guarda para você.</p><button class="btn" id="prever">Revelar</button></div>`);
+  if (r.previsoes) blocos.push(`<div class="vidro"><h3>Sua previsão para 2027</h3><p class="previsao">Veja o que a astrologia diz para o seu signo no ano que vem.</p><a class="btn" href="https://www.personare.com.br/conteudo/horoscopo-do-ano-m350770" target="_blank" rel="noopener noreferrer">Ver o horóscopo de 2027 no Personare</a><p class="sub fonte">Abre o site do Personare, em outra aba.</p></div>`);
   if (r.gerador) blocos.push(`<div class="vidro"><h3>Mensagem para o novo ano</h3><p class="previsao" id="positiva"></p><div class="botoes"><button class="btn" id="gerar">Gerar</button><button class="btn" id="compartilhar">Compartilhar</button></div></div>`);
   if (r.brinde) blocos.push(`<div class="vidro centro" style="margin:0"><h3>Brinde virtual</h3><p class="sub">Brindes feitos: <b id="n-brindes">0</b>. Eles aparecem na TV da festa!</p><button class="btn ouro grande" id="brindar">Tim-tim!</button></div>`);
   if (r.cartao) blocos.push(`<div class="vidro"><h3>Seu cartão de participação</h3><p class="sub">Um cartão com o seu nome para guardar ou postar.</p><button class="btn" id="gerar-cartao">Criar meu cartão</button><canvas class="cartao-pessoal" id="cartao-pessoal" width="1080" height="1350" hidden></canvas></div>`);
   if (el.dataset.feito) { atualizarEnquetes(); return; } el.dataset.feito = 1; el.innerHTML = blocos.join('');
-  if (r.previsoes) $('#prever').onclick = () => { const k = 'previsao-' + E.convidado.id; let p = localStorage.getItem(k); if (!p) { p = PREVISOES[(Math.random() * PREVISOES.length) | 0]; localStorage.setItem(k, p); } $('#previsao').textContent = p; ceuFx.explodir(); };
   if (r.gerador) { const g = () => { $('#positiva').textContent = POSITIVAS[(Math.random() * POSITIVAS.length) | 0]; }; g(); $('#gerar').onclick = g;
     $('#compartilhar').onclick = async () => { const t = $('#positiva').textContent; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copiado!'); } } catch {} }; }
   if (r.brinde) $('#brindar').onclick = async () => { try { await api('/api/brinde', { method: 'POST' }); confete($('#confete'), 1200); toast('Tim-tim!'); atualizarEnquetes(); } catch (e) { toast(e.message); } };
