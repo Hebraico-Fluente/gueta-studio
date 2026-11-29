@@ -1,6 +1,6 @@
 // Festa: Aniversário + Réveillon 2027. Worker com API, D1, R2 e Cron.
 {
-  "name": "festa-2027",
+  "name": "festa",
   "main": "src/worker.js",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
