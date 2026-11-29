@@ -63,7 +63,7 @@ const msBia = (await bia('GET', '/api/mensagens')).j;
 ok(msBia.some((m) => m.texto === 'Parabéns!') && !msBia.some((m) => m.texto.startsWith('Segredo')), 'mensagem privada invisível para outros');
 ok((await ana('POST', '/api/mensagens', { texto: 'Parabéns!', publica: true })).s === 409, 'envio duplicado recusado');
 const pub = msBia.find((m) => m.texto === 'Parabéns!');
-await bia('POST', `/api/mensagens/${pub.id}/reacao`, { emoji: '❤️' });
+await bia('POST', `/api/mensagens/${pub.id}/reacao`, { emoji: 'amei' });
 ok((await ana('GET', '/api/mensagens')).j.find((m) => m.id === pub.id).reacoes[0].n === 1, 'reação registrada');
 // Quiz
 await adm('POST', '/api/admin/quiz/zerar');

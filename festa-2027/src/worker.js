@@ -8,7 +8,7 @@ const ABERTURA_REAL = Date.parse('2028-01-01T00:00:00-03:00');
 let ABERTURA_CAPSULAS = ABERTURA_REAL;
 const MAX_FOTO = 6 * 1024 * 1024;
 const CATEGORIAS = ['entradas', 'principais', 'acompanhamentos', 'vegetarianos', 'sobremesas', 'bebidas', 'outros'];
-const EMOJIS = ['❤️', '😂', '🥂', '🎉', '🥹'];
+const EMOJIS = ['amei', 'rindo', 'brinde', 'emocionei'];
 const ENQUETES = { 'primeiro-a-dancar': null, 'musica-da-virada': null };
 
 const PADRAO = {
@@ -65,7 +65,7 @@ const SEG = {
   'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
   'Strict-Transport-Security': 'max-age=31536000',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src https://open.spotify.com; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; font-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src https://open.spotify.com; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 };
 function blindar(res) {
   const r = new Response(res.body, res);
