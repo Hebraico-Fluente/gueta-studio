@@ -26,7 +26,7 @@ const PADRAO = {
   url_site: '',
   spotify_playlist: '',
   brinde_quiz: 'Um brinde especial do aniversariante',
-  acesso_aberto: '0',        // 0 = só com o link pessoal de cada convidado; 1 = quem abrir o endereço entra direto
+  acesso_aberto: '1',        // 1 = quem abrir o endereço entra direto; 0 = só com o link pessoal gerado no painel
   codigo_aberto: '',          // código para auto-cadastro (vazio = só links individuais)
   fase_manual: '',            // '', antes, durante, depois
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
@@ -201,12 +201,6 @@ rota('POST', '/api/entrar', async (req, env) => {
   await env.DB.prepare('INSERT INTO convidados (token_hash, nome) VALUES (?, ?)').bind(await sha256(t), texto(nome, 80, true)).run();
   return json({ ok: true, token: t }, 200, { 'Set-Cookie': cookie('convite', t, 60 * 60 * 24 * 800) });
 });
-rota('POST', '/api/nome', async (req, env) => {
-  const g = await exigirConvidado(req, env); await freio(env, 'nome:' + g.id, 20, 3600);
-  const { nome } = await req.json();
-  await env.DB.prepare('UPDATE convidados SET nome=? WHERE id=?').bind(texto(nome, 80, true), g.id).run();
-  await mudou(env); return json({ ok: true });
-});
 rota('POST', '/api/sair', async () => json({ ok: true }, 200, { 'Set-Cookie': cookie('convite', '', 0) }));
 
 // Estado geral: tudo que a página precisa num pedido só.
@@ -302,6 +296,7 @@ rota('POST', '/api/quiz/iniciar', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   if (g.papel !== 'convidado') throw new Erro(403, 'Somente convidados.');
   if (c.quiz_estado !== 'aberto') throw new Erro(409, 'O quiz não está aberto.');
+  if (g.nome === 'Convidado') throw new Erro(409, 'Confirme sua presença com o seu nome para jogar o quiz.');
   await env.DB.prepare('INSERT OR IGNORE INTO tentativas (convidado_id, inicio_ms) VALUES (?, ?)').bind(g.id, Date.now()).run();
   return json({ ok: true });
 });
