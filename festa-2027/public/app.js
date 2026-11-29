@@ -311,20 +311,15 @@ async function carregarFotos() {
 }
 
 // ───── diversão
-const BINGO = ['Alguém chora na virada', 'Alguém derruba bebida', 'Pedido de casamento', 'Foto em grupo dá errado', 'Alguém dorme antes da meia-noite', 'Brinde com discurso longo', 'Alguém pula 7 ondas sem mar', 'Alguém come uva demais', 'Música sertaneja toca', 'Alguém dança sozinho', 'Fogos atrasados', 'Alguém liga para a mãe', 'Selfie com o aniversariante', 'Alguém chega atrasado', 'Alguém de branco suja a roupa', 'Abraço coletivo', 'Alguém perde o celular', 'Contagem regressiva errada', 'Bolo antes da meia-noite', 'Alguém promete academia em 2027'];
 const PREVISOES = ['Em 2027 você vai rir tanto que vai faltar ar, pelo menos três vezes.', 'Uma viagem inesperada está no seu caminho.', '2027 traz uma amizade nova que vai durar anos.', 'Você vai aprender algo que nunca imaginou aprender.', 'Prepare-se: uma notícia boa chega antes do Carnaval.', 'Seu talento escondido vai aparecer em público.', 'Você finalmente vai tirar aquele plano da gaveta.', 'Uma mesa farta e boas companhias marcam o seu ano.', 'Você vai dançar mais do que em 2026 inteiro.', 'Coragem é a palavra do seu ano.'];
 const POSITIVAS = ['Que 2027 seja leve onde 2026 pesou.', 'Você merece tudo de bonito que está por vir.', 'Novo ano, nova coragem.', 'Que não faltem motivos para brindar.', 'O melhor ainda está por vir, e você vai estar lá.', 'Que cada dia de 2027 tenha um pouquinho de festa.', 'Que os seus planos encontrem portas abertas.'];
-const ENQ = { 'primeiro-a-dancar': { t: 'Quem será o primeiro a dançar?', o: null }, 'musica-da-virada': { t: 'Qual será a música da virada?', o: null } };
 async function carregarDiversao() {
   const r = E.recursos, el = $('#diversao-area'); const blocos = [];
-  if (r.enquetes) blocos.push('<div class="vidro" id="enquetes"></div>');
-  if (r.bingo) blocos.push(`<div class="vidro"><h3>Bingo da festa</h3><p class="sub">Marque o que acontecer. Fez uma linha? Grite BINGO!</p><div class="bingo" id="bingo"></div><button class="btn mini mt" id="nova-cartela">Nova cartela</button></div>`);
   if (r.previsoes) blocos.push(`<div class="vidro"><h3>Sua previsão para 2027</h3><p class="previsao" id="previsao">Toque para revelar o que 2027 guarda para você.</p><button class="btn" id="prever">Revelar</button></div>`);
   if (r.gerador) blocos.push(`<div class="vidro"><h3>Mensagem para o novo ano</h3><p class="previsao" id="positiva"></p><div class="botoes"><button class="btn" id="gerar">Gerar</button><button class="btn" id="compartilhar">Compartilhar</button></div></div>`);
-  if (r.brinde) blocos.push(`<div class="vidro centro" style="margin:0"><h3>Brinde virtual</h3><p class="sub"><b id="n-brindes">0</b> brindes já foram feitos. Eles aparecem na TV da festa!</p><button class="btn ouro grande" id="brindar">Tim-tim!</button></div>`);
+  if (r.brinde) blocos.push(`<div class="vidro centro" style="margin:0"><h3>Brinde virtual</h3><p class="sub">Brindes feitos: <b id="n-brindes">0</b>. Eles aparecem na TV da festa!</p><button class="btn ouro grande" id="brindar">Tim-tim!</button></div>`);
   if (r.cartao) blocos.push(`<div class="vidro"><h3>Seu cartão de participação</h3><p class="sub">Um cartão com o seu nome para guardar ou postar.</p><button class="btn" id="gerar-cartao">Criar meu cartão</button><canvas class="cartao-pessoal" id="cartao-pessoal" width="1080" height="1350" hidden></canvas></div>`);
   if (el.dataset.feito) { atualizarEnquetes(); return; } el.dataset.feito = 1; el.innerHTML = blocos.join('');
-  if (r.bingo) bingo();
   if (r.previsoes) $('#prever').onclick = () => { const k = 'previsao-' + E.convidado.id; let p = localStorage.getItem(k); if (!p) { p = PREVISOES[(Math.random() * PREVISOES.length) | 0]; localStorage.setItem(k, p); } $('#previsao').textContent = p; ceuFx.explodir(); };
   if (r.gerador) { const g = () => { $('#positiva').textContent = POSITIVAS[(Math.random() * POSITIVAS.length) | 0]; }; g(); $('#gerar').onclick = g;
     $('#compartilhar').onclick = async () => { const t = $('#positiva').textContent; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copiado!'); } } catch {} }; }
@@ -332,26 +327,10 @@ async function carregarDiversao() {
   if (r.cartao) $('#gerar-cartao').onclick = cartaoPessoal;
   atualizarEnquetes();
 }
-function bingo() {
-  const k = 'bingo-' + E.convidado.id; let c = JSON.parse(localStorage.getItem(k) || 'null');
-  const nova = () => { c = { casas: [...BINGO].sort(() => Math.random() - .5).slice(0, 16), marcadas: [] }; localStorage.setItem(k, JSON.stringify(c)); pinta(); };
-  const pinta = () => { $('#bingo').innerHTML = c.casas.map((t, i) => `<button aria-pressed="${c.marcadas.includes(i)}" data-i="${i}">${t}</button>`).join('');
-    $$('#bingo button').forEach((b) => b.onclick = () => { const i = +b.dataset.i; c.marcadas = c.marcadas.includes(i) ? c.marcadas.filter((x) => x !== i) : [...c.marcadas, i]; localStorage.setItem(k, JSON.stringify(c)); pinta();
-      const m = new Set(c.marcadas); const linhas = [0, 1, 2, 3].flatMap((x) => [[0, 1, 2, 3].map((y) => x * 4 + y), [0, 1, 2, 3].map((y) => y * 4 + x)]).concat([[0, 5, 10, 15], [3, 6, 9, 12]]);
-      if (m.has(i) && linhas.some((l) => l.includes(i) && l.every((q) => m.has(q)))) { confete($('#confete')); toast('BINGO!'); } }); };
-  $('#nova-cartela').onclick = () => confirm('Trocar de cartela?') && nova(); c ? pinta() : nova();
-}
 async function atualizarEnquetes() {
-  if (!E.recursos.enquetes && !E.recursos.brinde) return;
-  const d = await api('/api/enquetes').catch(() => null); if (!d) return;
-  if ($('#n-brindes')) $('#n-brindes').textContent = d.brindes;
-  const el = $('#enquetes'); if (!el) return;
-  const confirmados = await api('/api/confirmados').catch(() => []); const musicas = await api('/api/musicas').catch(() => []);
-  ENQ['primeiro-a-dancar'].o = [...new Set(confirmados.map((c) => c.nome))].slice(0, 30); ENQ['musica-da-virada'].o = musicas.slice(0, 10).map((m) => `${m.titulo} (${m.artista})`);
-  el.innerHTML = Object.entries(ENQ).map(([k, e]) => { const tot = d.votos.filter((v) => v.enquete === k).reduce((s, v) => s + v.n, 0) || 1;
-    return `<div class="enquete mt"><h3>${e.t}</h3>${e.o.length ? e.o.map((o) => { const n = d.votos.find((v) => v.enquete === k && v.opcao === o)?.n || 0;
-      return `<button class="btn" data-q="${k}" data-o="${esc(o)}" aria-pressed="${d.meus[k] === o}"><i style="width:${(n / tot) * 100}%"></i><span>${esc(o)}</span><span>${n}</span></button>`; }).join('') : '<p class="sub">As opções aparecem quando houver confirmados e músicas sugeridas.</p>'}</div>`; }).join('');
-  $$('#enquetes [data-q]').forEach((b) => b.onclick = async () => { await api('/api/enquetes', { method: 'POST', body: { enquete: b.dataset.q, opcao: b.dataset.o } }); atualizarEnquetes(); });
+  if (!E.recursos.brinde) return;
+  const d = await api('/api/enquetes').catch(() => null); if (!d || !$('#n-brindes')) return;
+  $('#n-brindes').textContent = d.brindes;
 }
 function cartaoPessoal() {
   const c = $('#cartao-pessoal'), x = c.getContext('2d'); c.hidden = false;

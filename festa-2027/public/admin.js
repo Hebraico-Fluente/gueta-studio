@@ -5,7 +5,7 @@ const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.
 const ABAS = { resumo: 'Resumo', convidados: 'Convidados', evento: 'Evento e textos', jantar: 'Jantar', quiz: 'Quiz', moderacao: 'Moderação', dados: 'Exportar e backup' };
 const CATS = { entradas: 'Entradas', principais: 'Pratos principais', acompanhamentos: 'Acompanhamentos', vegetarianos: 'Vegetarianos e veganos', sobremesas: 'Sobremesas', bebidas: 'Bebidas', outros: 'Outros' };
 const STATUS = { sim: 'Confirmado', talvez: 'Ainda não sei', nao: 'Não vai' };
-const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', mural: 'Mural de mensagens', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', bingo: 'Bingo', previsoes: 'Previsões', enquetes: 'Enquetes', brinde: 'Brinde virtual', gerador: 'Mensagens positivas', cartao: 'Cartão personalizado', easter: 'Easter eggs' };
+const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', mural: 'Mural de mensagens', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', brinde: 'Brinde virtual', gerador: 'Mensagens positivas', cartao: 'Cartão personalizado', easter: 'Easter eggs' };
 let R = null;
 
 async function iniciar() {

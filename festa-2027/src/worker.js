@@ -32,7 +32,7 @@ const PADRAO = {
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
   quiz_ranking_visivel: '0',
   quiz_vencedor_revelado: '0',
-  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, mural: 1, capsula: 1, fotos: 1, diversao: 1, bingo: 1, previsoes: 1, enquetes: 1, brinde: 1, gerador: 1, cartao: 1, easter: 1 }),
+  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, mural: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, brinde: 1, gerador: 1, cartao: 1, easter: 1 }),
 };
 
 // ───────────────────────── utilidades
