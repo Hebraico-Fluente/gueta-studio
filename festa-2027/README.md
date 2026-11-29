@@ -16,6 +16,9 @@ Convite interativo, central da festa e álbum de memórias. Worker da Cloudflare
 - Freio por IP/convidado em todas as escritas; escrita só da própria origem; envio duplicado recusado; imagens conferidas pelos bytes e reduzidas no aparelho antes do envio; fotos servidas só a quem tem convite.
 - `noindex` em cabeçalho, meta e `robots.txt`; CSP estrita; nenhum segredo no front-end.
 
+## Endereço
+`https://festa.guetastudio.com.br` (domínio próprio do Worker, como os outros sites do estúdio) e o atalho `guetastudio.com.br/festa`. No painel, preencha "Endereço público do site" com `https://festa.guetastudio.com.br` (QR Code e calendário).
+
 ## Publicar (uma vez)
 ```sh
 cd festa-2027 && npm install

@@ -86,7 +86,7 @@ jobs:
 
       - name: Endereço
         run: |
-          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' saida.txt | head -1)
+          url=https://festa.guetastudio.com.br
           echo "### Festa no ar: $url" >> $GITHUB_STEP_SUMMARY
           echo "Painel: $url/admin.html" >> $GITHUB_STEP_SUMMARY
           for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w "%{http_code}" "$url/api/estado"); [ "$code" = 200 ] && break; sleep 5; done
