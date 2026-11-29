@@ -95,7 +95,6 @@ function pintarGeral() {
 function pintarContadores() {
   pararRelogios.forEach((p) => p()); pararRelogios = [];
   pararRelogios.push(relogio($('#cont-festa .relogio'), instante(E.inicio), defasagem, 'A festa começou!'));
-  pararRelogios.push(relogio($('#cont-ano .relogio'), Date.parse('2027-01-01T00:00:00-03:00'), defasagem, 'Feliz 2027!'));
   pararRelogios.push(relogio($('#cont-capsula-depois .relogio'), E.abertura_capsulas, defasagem, 'As cápsulas abriram!'));
   $('#n-confirmados').textContent = E.confirmados; $('#n-capsulas').textContent = E.capsulas;
   $('#n-confirmados').nextSibling.textContent = E.confirmados === 1 ? ' pessoa já confirmou' : ' pessoas já confirmaram';

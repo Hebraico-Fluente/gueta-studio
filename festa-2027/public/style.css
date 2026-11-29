@@ -423,3 +423,6 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 .hero-foto { width: 108px; height: 108px; }
 .hero-foto img { object-position: 50% 40%; }
 @media (min-width: 1024px) { .hero-foto { width: 92px; height: 92px; } }
+
+.contadores { grid-template-columns: 1fr; max-width: 440px; }
+@media (min-width: 1024px) { .contadores { max-width: 520px; } }
