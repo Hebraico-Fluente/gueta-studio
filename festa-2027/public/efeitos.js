@@ -1,5 +1,6 @@
 // Céu estrelado, fogos, confete e relógios. Leve: para quando a aba some e respeita "reduzir movimento".
 export const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const claro = () => !document.body.classList.contains('tv');
 const fraco = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 2;
 
 export function ceu(canvas, { fogos = false } = {}) {
@@ -16,12 +17,13 @@ export function ceu(canvas, { fogos = false } = {}) {
     const n = fraco ? 40 : 80;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, s = Math.random() * 3 + 1.5; faiscas.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vida: 1, cor }); }
   };
-  const CORES = ['#f4dc9f', '#d9b56b', '#ffffff', '#f3e6c9', '#ffd1a8'];
+  const CORES_ESCURO = ['#f4dc9f', '#d9b56b', '#ffffff', '#f3e6c9', '#ffd1a8'], CORES_CLARO = ['#c9a052', '#b8892f', '#d98f7a', '#8f7bd1', '#e0b84e'];
+  const cores = () => claro() ? CORES_CLARO : CORES_ESCURO;
   const passo = (t) => {
     if (!rodando) return;
     ctx.clearRect(0, 0, w, h);
-    for (const s of estrelas) { s.f += s.v; ctx.globalAlpha = .35 + Math.sin(s.f) * .35; ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
-    if (fogos && t - ultimo > (fraco ? 2200 : 1200)) { ultimo = t; explodir(w * (.15 + Math.random() * .7), h * (.15 + Math.random() * .35), CORES[(Math.random() * CORES.length) | 0]); }
+    for (const s of estrelas) { s.f += s.v; ctx.globalAlpha = (claro() ? .22 : .35) + Math.sin(s.f) * (claro() ? .2 : .35); ctx.fillStyle = claro() ? '#b8892f' : '#fff6dc'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); }
+    if (fogos && t - ultimo > (fraco ? 2200 : 1200)) { ultimo = t; explodir(w * (.15 + Math.random() * .7), h * (.15 + Math.random() * .35), cores()[(Math.random() * 5) | 0]); }
     for (let i = faiscas.length - 1; i >= 0; i--) {
       const p = faiscas[i]; p.x += p.vx; p.y += p.vy; p.vy += .04; p.vx *= .985; p.vy *= .985; p.vida -= .012;
       if (p.vida <= 0) { faiscas.splice(i, 1); continue; }
@@ -32,13 +34,13 @@ export function ceu(canvas, { fogos = false } = {}) {
   };
   document.addEventListener('visibilitychange', () => { rodando = !document.hidden; if (rodando && !calmo) requestAnimationFrame(passo); });
   requestAnimationFrame(passo);
-  return { explodir: (x = w / 2, y = h / 3) => { explodir(x, y, CORES[0]); if (calmo) requestAnimationFrame(passo); }, ligarFogos: (v) => { fogos = v; } };
+  return { explodir: (x = w / 2, y = h / 3) => { explodir(x, y, cores()[0]); if (calmo) requestAnimationFrame(passo); }, ligarFogos: (v) => { fogos = v; } };
 }
 
 export function confete(canvas, duracao = 2600) {
   if (calmo) return;
   const ctx = canvas.getContext('2d'); const w = (canvas.width = innerWidth), h = (canvas.height = innerHeight);
-  const p = Array.from({ length: fraco ? 90 : 180 }, () => ({ x: Math.random() * w, y: -20 - Math.random() * h * .5, vx: Math.random() * 2 - 1, vy: Math.random() * 3 + 2, r: Math.random() * 6.28, c: ['#f4dc9f', '#d9b56b', '#fff', '#f6d8d0'][(Math.random() * 4) | 0] }));
+  const p = Array.from({ length: fraco ? 90 : 180 }, () => ({ x: Math.random() * w, y: -20 - Math.random() * h * .5, vx: Math.random() * 2 - 1, vy: Math.random() * 3 + 2, r: Math.random() * 6.28, c: (claro() ? ['#d9b56b', '#c9a052', '#e8a5a0', '#8f7bd1', '#f0d58a'] : ['#f4dc9f', '#d9b56b', '#fff', '#f6d8d0'])[(Math.random() * 4) | 0] }));
   const fim = performance.now() + duracao;
   const passo = (t) => {
     ctx.clearRect(0, 0, w, h);

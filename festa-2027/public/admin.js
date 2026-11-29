@@ -34,7 +34,7 @@ function resumo(el) {
   el.innerHTML = `<div class="vidro"><p class="rot">Fase atual</p><p class="destaque">${{ antes: 'Antes da festa', durante: 'Durante a festa', depois: 'Depois da festa' }[R.fase]} ${c.fase_manual ? '(definida à mão)' : '(automática)'}</p>
     <div class="botoes">${['', 'antes', 'durante', 'depois'].map((f) => `<button class="btn mini" data-f="${f}" aria-pressed="${c.fase_manual === f}">${f || 'Automática'}</button>`).join('')}</div></div>
     <div class="numeros">${[[s.sim + s.acompanhantes, 'pessoas confirmadas (com acompanhantes)'], [s.sim, 'convidados confirmados'], [s.talvez, 'ainda não sabem'], [s.nao, 'não vão'], [s.sem_resposta, 'sem resposta'],
-      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.mensagens, 'mensagens'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], [s.capsulas_lembrete, 'pediram lembrete'], [s.brindes, 'brindes virtuais']]
+      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.mensagens, 'mensagens'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], [s.brindes, 'brindes virtuais']]
       .map(([n, t]) => `<div class="vidro"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
     <div class="vidro mt"><p class="rot">O que falta no jantar</p><p>${Object.entries(s.pratos).filter(([k, n]) => !n && k !== 'outros').map(([k]) => CATS[k]).join(', ') || 'Nada: todas as categorias têm contribuição.'}</p></div>`;
   $$('[data-f]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ fase_manual: b.dataset.f }); abrir('resumo'); });
@@ -45,7 +45,7 @@ function convidados(el) {
   el.innerHTML = `<div class="vidro"><h3>Criar convites</h3><form id="novos" class="form"><label>Nomes (um por linha) <textarea name="nomes" rows="4" required></textarea></label>
     <label class="check"><input type="checkbox" name="acompanhante_permitido"> Pode levar acompanhante</label><div class="botoes"><button class="btn ouro">Gerar links individuais</button><button class="btn" type="button" id="link-tv">Gerar link da TV (modo festa)</button></div></form><div id="saida-links"></div></div>
     <div class="vidro tabela"><table><thead><tr><th>Nome</th><th>Status</th><th>Acompanhante</th><th>Restrições</th><th>Observações</th><th></th></tr></thead><tbody>
-    ${l.map((g) => `<tr><td>${esc(g.nome)}${g.papel === 'tv' ? ' <small>(TV)</small>' : ''}<br><small>${esc(g.email || '')}</small></td><td class="st-${g.status || ''}">${STATUS[g.status] || '-'}</td>
+    ${l.map((g) => `<tr><td>${esc(g.nome)}${g.papel === 'tv' ? ' <small>(TV)</small>' : ''}</td><td class="st-${g.status || ''}">${STATUS[g.status] || '-'}</td>
       <td>${g.acompanhante_permitido ? esc(g.acompanhante || 'permitido') : 'não'}</td><td>${esc(g.restricoes || '')}</td><td>${esc(g.observacoes || '')}</td>
       <td><button class="btn mini" data-link="${g.id}">Novo link</button> <button class="btn mini" data-acomp="${g.id}" data-v="${g.acompanhante_permitido ? 0 : 1}">${g.acompanhante_permitido ? 'Tirar +1' : 'Permitir +1'}</button> <button class="btn mini fantasma" data-x="${g.id}">Excluir</button></td></tr>`).join('')}
     </tbody></table></div>`;
@@ -54,7 +54,7 @@ function convidados(el) {
   $('#novos').onsubmit = async (e) => { e.preventDefault(); const f = e.target; const r = await api('/api/admin/convidados', { method: 'POST', body: { nomes: f.nomes.value.split('\n'), acompanhante_permitido: f.acompanhante_permitido.checked } }); mostrar(r.criados); f.reset(); };
   $('#link-tv').onclick = async () => mostrar((await api('/api/admin/convidados', { method: 'POST', body: { nome: 'Tela da festa', papel: 'tv' } })).criados);
   $$('[data-link]', el).forEach((b) => b.onclick = async () => { if (!confirm('O link antigo deixa de funcionar. Gerar um novo?')) return; const r = await api(`/api/admin/convidados/${b.dataset.link}/novo-link`, { method: 'POST' }); mostrar([{ nome: l.find((g) => g.id == b.dataset.link).nome, link: r.link }]); });
-  $$('[data-acomp]', el).forEach((b) => b.onclick = async () => { const g = l.find((x) => x.id == b.dataset.acomp); await api('/api/admin/convidados/' + g.id, { method: 'PUT', body: { nome: g.nome, email: g.email || '', acompanhante_permitido: b.dataset.v === '1' } }); abrir('convidados'); });
+  $$('[data-acomp]', el).forEach((b) => b.onclick = async () => { const g = l.find((x) => x.id == b.dataset.acomp); await api('/api/admin/convidados/' + g.id, { method: 'PUT', body: { nome: g.nome, acompanhante_permitido: b.dataset.v === '1' } }); abrir('convidados'); });
   $$('[data-x]', el).forEach((b) => b.onclick = async () => { if (!confirm('Excluir este convidado?')) return; try { await api('/api/admin/convidados/' + b.dataset.x, { method: 'DELETE' }); abrir('convidados'); } catch (e) { toast(e.message); } });
 }
 
@@ -69,13 +69,11 @@ function evento(el) {
     <button class="btn ouro">Salvar</button></form>
     <div class="vidro"><h3>Acesso</h3><label class="check"><input type="checkbox" id="acesso-aberto" ${c.acesso_aberto === '1' ? 'checked' : ''}> Abrir para todos: quem tiver o endereço entra direto, sem link pessoal</label><p class="sub">Desmarque para voltar ao modo "só com link individual".</p></div>
     <div class="vidro"><h3>Foto do aniversariante</h3><input type="file" id="foto" accept="image/*"> <button class="btn mt" id="enviar-foto">Enviar foto</button></div>
-    <div class="vidro"><h3>Funcionalidades ligadas</h3><div class="recursos">${Object.entries(RECURSOS).map(([k, v]) => `<label class="check"><input type="checkbox" data-r="${k}" ${c.recursos[k] ? 'checked' : ''}> ${v}</label>`).join('')}</div><button class="btn ouro mt" id="salvar-rec">Salvar funcionalidades</button></div>
-    <div class="vidro"><h3>E-mail (lembretes)</h3><p class="sub">Teste o envio pela Resend.</p><form id="f-mail" class="form linha"><label>E-mail <input type="email" name="email" required></label><button class="btn">Enviar teste</button></form></div>`;
+    <div class="vidro"><h3>Funcionalidades ligadas</h3><div class="recursos">${Object.entries(RECURSOS).map(([k, v]) => `<label class="check"><input type="checkbox" data-r="${k}" ${c.recursos[k] ? 'checked' : ''}> ${v}</label>`).join('')}</div><button class="btn ouro mt" id="salvar-rec">Salvar funcionalidades</button></div>`;
   $('#f-evento').onsubmit = (e) => { e.preventDefault(); salvarConfig(Object.fromEntries(new FormData(e.target))).catch((er) => toast(er.message)); };
   $('#acesso-aberto').onchange = (e) => salvarConfig({ acesso_aberto: e.target.checked ? '1' : '0' });
   $('#enviar-foto').onclick = async () => { const f = $('#foto').files[0]; if (!f) return; await api('/api/admin/foto-perfil', { method: 'POST', body: { foto: await reduzir(f, 800) } }); toast('Foto atualizada!'); };
   $('#salvar-rec').onclick = () => salvarConfig({ recursos: Object.fromEntries($$('[data-r]').map((i) => [i.dataset.r, i.checked ? 1 : 0])) });
-  $('#f-mail').onsubmit = async (e) => { e.preventDefault(); const r = await api('/api/admin/testar-email', { method: 'POST', body: { email: e.target.email.value } }); toast(r.ok ? 'E-mail enviado!' : r.configurado ? 'A Resend recusou o envio. Confira o domínio.' : 'Falta configurar RESEND_API_KEY.'); };
 }
 
 async function jantar(el) {

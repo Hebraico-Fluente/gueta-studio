@@ -16,3 +16,6 @@ body.tv { padding: 0; overflow: hidden; height: 100vh; }
 .virada h1 { font-size: 12vw; font-style: italic; animation: sobe 1.2s both; } .virada p { font: italic 2.6vw var(--serif); color: var(--champ); max-width: 70vw; margin: 0 auto; animation: sobe 1.2s .6s both; }
 .tv-cheia { position: fixed; right: 12px; bottom: 12px; z-index: 70; opacity: .4; }
 @media (max-width: 800px) { #tv { grid-template-columns: 1fr; overflow: auto; height: auto; } body.tv { overflow: auto; height: auto; } }
+.tv-relogio b { line-height: 1.2 !important; }
+.tv-relogio span { display: block; margin-top: .6vw; }
+.tv .relogio div + div::before { display: none; }

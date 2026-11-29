@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="theme-color" content="#07070c">
+<meta name="theme-color" content="#f6eedc">
 <title>Uma noite. Dois motivos para celebrar.</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -41,13 +41,6 @@
         <button class="btn ouro">Entrar</button>
       </form>
       <details class="mt">
-        <summary>Perdi o meu link</summary>
-        <form id="form-recuperar" class="form">
-          <label>E-mail informado na confirmação <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-          <button class="btn">Receber meu link</button>
-        </form>
-      </details>
-      <details class="mt">
         <summary>Abrir minha cápsula com o código de recuperação</summary>
         <form id="form-cap-codigo" class="form">
           <label>Código de recuperação <input name="codigo" required maxlength="20" autocapitalize="characters"></label>
@@ -74,10 +67,8 @@
     </div>
 
     <div class="acoes" id="acoes-hero">
-      <a class="btn ouro grande" href="#rsvp" data-status="sim">Eu vou!</a>
-      <a class="btn fantasma" href="#rsvp" data-status="nao">Infelizmente, não poderei ir</a>
+      <a class="btn ouro grande" id="btn-rsvp" href="#rsvp">Confirmar presença</a>
     </div>
-    <p class="contagem-pessoas"><b id="n-confirmados">0</b> pessoas já confirmaram</p>
   </section>
 
   <section id="depois" class="secao" hidden>
@@ -102,7 +93,6 @@
       <label>Seu nome <input name="nome" required maxlength="80" autocomplete="name"></label>
       <label id="campo-acomp" hidden>Nome do acompanhante (opcional) <input name="acompanhante" maxlength="80"></label>
       <label>Restrições alimentares <input name="restricoes" maxlength="300" placeholder="Ex.: sem glúten, vegano, alergia a castanhas"></label>
-      <label>E-mail (opcional, para recuperar seu link) <input type="email" name="email" maxlength="254" autocomplete="email"></label>
       <label>Observações <textarea name="observacoes" maxlength="600" rows="2"></textarea></label>
       <label class="check"><input type="checkbox" name="mural_ok"> Pode mostrar meu nome no mural de confirmados</label>
       <p class="aviso-privado">Recusas, restrições e observações ficam visíveis só para o aniversariante.</p>
@@ -110,7 +100,7 @@
       <p class="msg-form" role="status"></p>
     </form>
     <div class="vidro">
-      <h3>Quem já confirmou</h3>
+      <h3>Quem já confirmou <small class="contagem-pessoas"><b id="n-confirmados">0</b> pessoas</small></h3>
       <ul id="mural-confirmados" class="nomes"></ul>
     </div>
   </section>
@@ -167,14 +157,14 @@
   </section>
 
   <!-- Quiz -->
-  <section id="quiz" class="secao" data-recurso="quiz"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+  <section id="quiz" class="secao" data-recurso="quiz">
     <h2 class="titulo-secao"><small>04</small> Quanto você me conhece?</h2>
     <div id="quiz-area" class="vidro"></div>
     <div id="quiz-ranking" class="vidro" hidden></div>
   </section>
 
   <!-- Playlist -->
-  <section id="playlist" class="secao" data-recurso="playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+  <section id="playlist" class="secao" data-recurso="playlist">
     <h2 class="titulo-secao"><small>05</small> A trilha sonora da nossa virada</h2>
     <div id="spotify-oficial"></div>
     <form id="form-musica" class="vidro form linha">
@@ -227,14 +217,14 @@
   </section>
 
   <!-- Fotos -->
-  <section id="fotos" class="secao" data-recurso="fotos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+  <section id="fotos" class="secao" data-recurso="fotos">
     <h2 class="titulo-secao"><small>08</small> Álbum da noite</h2>
     <div id="fotos-envio"></div>
     <div id="lista-fotos" class="galeria"></div>
   </section>
 
   <!-- Diversão -->
-  <section id="diversao" class="secao" data-recurso="diversao"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.1M15 15v.1M15 9v.1M9 15v.1"/></svg>
+  <section id="diversao" class="secao" data-recurso="diversao">
     <h2 class="titulo-secao"><small>09</small> Diversão</h2>
     <div class="grade2" id="diversao-area"></div>
   </section>

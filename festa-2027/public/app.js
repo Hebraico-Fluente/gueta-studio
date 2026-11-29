@@ -43,7 +43,6 @@ function semConvite() {
   $('#sem-convite').hidden = false;
   if (E.cadastro_aberto) $('#form-codigo').hidden = false;
   $('#form-codigo').onsubmit = (e) => { e.preventDefault(); const f = e.target; enviar(f, async () => { await api('/api/entrar', { method: 'POST', body: { codigo: f.codigo.value, nome: f.nome.value } }); location.reload(); }); };
-  $('#form-recuperar').onsubmit = (e) => { e.preventDefault(); const f = e.target; enviar(f, async () => { await api('/api/recuperar-link', { method: 'POST', body: { email: f.email.value } }); toast('Se o e-mail estiver cadastrado, o link chega em instantes.'); }); };
   $('#form-cap-codigo').onsubmit = (e) => { e.preventDefault(); const f = e.target; enviar(f, async () => { const c = await api('/api/capsula/abrir', { method: 'POST', body: { codigo: f.codigo.value } }); $('#cap-codigo-saida').innerHTML = cartaHtml(c); }); };
 }
 
@@ -111,14 +110,13 @@ function pintarLocal() {
 // ───── formulários
 function ligarFormularios() {
   const fr = $('#form-rsvp'), g = E.convidado;
-  fr.nome.value = g.nome === 'Convidado' ? '' : (g.nome || ''); fr.email.value = g.email || ''; fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || ''; fr.mural_ok.checked = g.mural_ok;
+  fr.nome.value = g.nome === 'Convidado' ? '' : (g.nome || ''); fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || ''; fr.mural_ok.checked = g.mural_ok;
   if (g.status) fr.querySelector(`[value=${g.status}]`).checked = true;
   const acomp = () => { $('#campo-acomp').hidden = !(g.acompanhante_permitido && fr.status.value === 'sim'); };
   fr.addEventListener('change', acomp); acomp();
-  $$('#acoes-hero [data-status]').forEach((a) => a.addEventListener('click', () => { fr.querySelector(`[value=${a.dataset.status}]`).checked = true; acomp(); }));
   fr.onsubmit = (e) => { e.preventDefault(); if (!fr.status.value) return msgForm(fr, 'Escolha uma das três respostas.', true);
     enviar(fr, async () => {
-      await api('/api/rsvp', { method: 'POST', body: { status: fr.status.value, nome: fr.nome.value, email: fr.email.value, acompanhante: fr.acompanhante.value, restricoes: fr.restricoes.value, observacoes: fr.observacoes.value, mural_ok: fr.mural_ok.checked } });
+      await api('/api/rsvp', { method: 'POST', body: { status: fr.status.value, nome: fr.nome.value, acompanhante: fr.acompanhante.value, restricoes: fr.restricoes.value, observacoes: fr.observacoes.value, mural_ok: fr.mural_ok.checked } });
       Object.assign(g, { status: fr.status.value, nome: fr.nome.value });
       msgForm(fr, { sim: 'Presença confirmada! Que alegria.', talvez: 'Anotado. Quando souber, é só voltar aqui.', nao: 'Obrigado por avisar. Vamos sentir sua falta.' }[fr.status.value]);
       if (fr.status.value === 'sim') { confete($('#confete')); ceuFx.explodir(); }
@@ -262,7 +260,7 @@ async function carregarCapsula(forcar) {
   const c = await api('/api/capsula'); const a = $('#capsula-area');
   if (c.selada) {
     a.innerHTML = `<div class="vidro centro" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><p class="lead">Sua cápsula está selada.</p>
-      <p class="sub">Guardada com segurança desde ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}. Ninguém, nem o aniversariante, pode lê-la antes de 1º de janeiro de 2028.${c.lembrete ? ' Você receberá um lembrete por e-mail.' : ''}</p>
+      <p class="sub">Guardada com segurança desde ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}. Ninguém, nem o aniversariante, pode lê-la antes de 1º de janeiro de 2028.</p>
       <div class="vidro contador interno"><p class="rot">Abre em</p><div class="relogio" id="rel-cap"></div></div>${c.aberta ? '<button class="btn ouro" id="abrir-cap">Abrir minha cápsula</button><div id="carta-aberta"></div>' : ''}</div>`;
     relogio($('#rel-cap'), c.abertura, defasagem, 'Sua cápsula abriu!');
     const b = $('#abrir-cap'); if (b) b.onclick = async () => { try { $('#carta-aberta').innerHTML = cartaHtml(await api('/api/capsula/abrir', { method: 'POST', body: {} })); confete($('#confete'), 4000); } catch (e) { toast(e.message); } };
@@ -272,17 +270,14 @@ async function carregarCapsula(forcar) {
     <form id="form-capsula" class="form">
       <label>Querido eu de 2028... <textarea name="carta" required maxlength="12000" rows="8" placeholder="Escreva com calma. Só você vai ler, daqui a um ano."></textarea></label>
       <div class="inspira"><p class="rot">Perguntas para inspirar (opcionais)</p>${PERGUNTAS_CAP.map((p, i) => `<details><summary>${p}</summary><textarea name="p${i}" maxlength="1500" rows="2" aria-label="${p}"></textarea></details>`).join('')}</div>
-      <label class="check"><input type="checkbox" name="lembrete"> Quero receber um lembrete por e-mail em 1º de janeiro de 2028</label>
-      <div id="cap-email" hidden class="form"><label>E-mail para o lembrete <input type="email" name="email" maxlength="254" value="${esc(E.convidado.email || '')}"></label>
-      <label class="check"><input type="checkbox" name="consentimento"> Autorizo guardar este e-mail até 2028 apenas para enviar este lembrete.</label></div>
       <p class="aviso-privado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>A carta é cifrada no servidor e só pode ser lida a partir de 01/01/2028, por você. O painel do aniversariante não tem acesso.</p>
       <button class="btn ouro grande">Selar minha cápsula</button><p class="msg-form" role="status"></p>
     </form></div>`;
-  const f = $('#form-capsula'); f.lembrete.onchange = () => { $('#cap-email').hidden = !f.lembrete.checked; };
+  const f = $('#form-capsula');
   f.carta.value = localStorage.getItem('rascunho-capsula') || ''; f.carta.oninput = () => localStorage.setItem('rascunho-capsula', f.carta.value);
   f.onsubmit = (e) => { e.preventDefault(); if (!confirm('Depois de selada, a carta não pode ser editada nem lida até 2028. Selar agora?')) return;
     enviar(f, async () => {
-      const r = await api('/api/capsula', { method: 'POST', body: { carta: f.carta.value, respostas: Object.fromEntries(PERGUNTAS_CAP.map((p, i) => [p, f['p' + i].value])), lembrete: f.lembrete.checked, email: f.email.value, consentimento: f.consentimento.checked } });
+      const r = await api('/api/capsula', { method: 'POST', body: { carta: f.carta.value, respostas: Object.fromEntries(PERGUNTAS_CAP.map((p, i) => [p, f['p' + i].value])) } });
       localStorage.removeItem('rascunho-capsula');
       a.innerHTML = `<div class="vidro centro selando" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><p class="lead">Selando sua cápsula...</p></div>`;
       mostrandoCodigo = true; setTimeout(() => { a.innerHTML = `<div class="vidro centro" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><h3 class="dourado">Cápsula selada!</h3><p>Sua carta foi armazenada com segurança e abre em <b>1º de janeiro de 2028</b>.</p><p class="sub">Guarde este código de recuperação. Com ele você abre a carta mesmo se perder este aparelho:</p><p class="codigo">${esc(r.codigo)}</p><button class="btn" id="ok-cap">Já guardei</button></div>`;
@@ -373,8 +368,14 @@ function ovos() {
 
 // ───── navegação
 function observar() {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); const id = e.target.id; $$('.abas a').forEach((a) => a.classList.toggle('ativa', a.getAttribute('href') === '#' + id)); } }), { threshold: .2 });
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add('visto'); }), { threshold: .2 });
   $$('.secao').forEach((s) => { if (s.id !== 'inicio') s.classList.add('revelar'); io.observe(s); });
+  // o menu marca a última seção cujo topo já passou de 40% da altura da tela
+  let marcando = false;
+  const marcar = () => { marcando = false; const y = innerHeight * .4; let atual = null;
+    for (const sec of $$('.secao')) { if (sec.hidden) continue; if (sec.getBoundingClientRect().top <= y) atual = sec.id; }
+    $$('.abas a').forEach((a) => a.classList.toggle('ativa', a.getAttribute('href') === '#' + atual)); };
+  addEventListener('scroll', () => { if (!marcando) { marcando = true; requestAnimationFrame(marcar); } }, { passive: true }); marcar();
 }
 
 iniciar().catch((e) => { document.body.insertAdjacentHTML('beforeend', `<p class="vidro centro" style="position:relative;z-index:85">Não foi possível carregar o convite. ${esc(e.message)} <button class="btn" id="recarregar">Tentar de novo</button></p>`); $('#recarregar').onclick = () => location.reload(); });
