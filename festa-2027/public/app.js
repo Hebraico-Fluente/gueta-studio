@@ -83,7 +83,7 @@ function pintarGeral() {
   // recursos ligados e desligados pelo painel
   $$('[data-recurso]').forEach((el) => { el.hidden = !E.recursos[el.dataset.recurso]; });
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
-  $('#depois').hidden = f !== 'depois'; $('#acoes-hero').hidden = f === 'depois'; $('#inicio').hidden = f === 'depois';
+  $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
   const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'mural', 'quiz', 'capsula', 'fotos', 'diversao']
     : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'mural', 'playlist', 'local', 'diversao', 'jantar']
@@ -96,8 +96,7 @@ function pintarContadores() {
   pararRelogios.forEach((p) => p()); pararRelogios = [];
   pararRelogios.push(relogio($('#cont-festa .relogio'), instante(E.inicio), defasagem, 'A festa começou!'));
   pararRelogios.push(relogio($('#cont-capsula-depois .relogio'), E.abertura_capsulas, defasagem, 'As cápsulas abriram!'));
-  $('#n-confirmados').textContent = E.confirmados; $('#n-capsulas').textContent = E.capsulas;
-  $('#n-confirmados').nextSibling.textContent = E.confirmados === 1 ? ' pessoa já confirmou' : ' pessoas já confirmaram';
+  $('#n-capsulas').textContent = E.capsulas;
   $('#n-capsulas').nextSibling.textContent = E.capsulas === 1 ? ' cápsula já foi selada' : ' cápsulas já foram seladas';
   const virada = Date.parse('2027-01-01T00:00:00-03:00') - (Date.now() + defasagem);
   if (virada > 0 && virada < 864e5) { clearTimeout(pintarContadores.v); pintarContadores.v = setTimeout(() => { ceuFx.ligarFogos(true); confete($('#confete'), 5000); toast('Feliz 2027!'); setTimeout(() => ceuFx.ligarFogos(false), 60000); }, virada); }
