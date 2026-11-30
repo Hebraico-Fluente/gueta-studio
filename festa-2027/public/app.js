@@ -154,7 +154,7 @@ function ligarFormularios() {
   ovos();
 }
 const normal = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-function limparPrato() { const f = $('#form-prato'); f.reset(); f.id.value = ''; f.quem.value = E.convidado.nome || ''; $('#cancelar-prato').hidden = true; $('.campo-foto', f).hidden = false; $('.aviso-repetido', f).hidden = true; $('#caixa-prato').open = false; msgForm(f, ''); }
+function limparPrato() { const f = $('#form-prato'); f.reset(); f.id.value = ''; f.quem.value = E.convidado.nome || ''; $('#cancelar-prato').hidden = true; $('.campo-foto', f).hidden = false; $('.aviso-repetido', f).hidden = true; msgForm(f, ''); }
 
 // ───── RSVP
 async function carregarConfirmados() {
@@ -166,8 +166,8 @@ async function carregarConfirmados() {
 let pratos = [], filtro = 'todos';
 async function carregarPratos() {
   const d = await api('/api/pratos'); pratos = d.pratos;
-  const falta = Object.entries(d.categorias).filter(([k, n]) => !n && k !== 'outros');
-  $('#faltando').innerHTML = falta.length ? '<span style="border:0;color:var(--suave);padding-left:0">Ainda precisamos de:</span>' + falta.map(([k]) => `<span>${CATS[k]}</span>`).join('') : '<span style="border-style:solid;color:#7fdca0;border-color:#7fdca0">Todas as categorias têm contribuição!</span>';
+  $('#faltando').innerHTML = '<span class="rot" style="margin:0 4px 0 0">Escolha o que levar:</span>' + Object.entries(CATS).map(([k, v]) => `<button type="button" class="btn mini opcao ${d.categorias[k] ? 'tem' : 'falta'}" data-cat="${k}">${v}${d.categorias[k] ? ` <small>${d.categorias[k]} já escolhido${d.categorias[k] > 1 ? 's' : ''}</small>` : ''}</button>`).join('');
+  $$('#faltando [data-cat]').forEach((b) => b.onclick = () => { const f = $('#form-prato'); f.id.value = ''; $('#cancelar-prato').hidden = true; $('.campo-foto', f).hidden = false; f.categoria.value = b.dataset.cat; $('#caixa-prato').open = true; $('#caixa-prato').scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'center' }); f.nome.focus({ preventScroll: true }); });
   $('#filtros-pratos').innerHTML = [['todos', `Todos (${pratos.length})`], ...Object.entries(CATS).map(([k, v]) => [k, `${v} (${d.categorias[k]})`])]
     .map(([k, v]) => `<button class="btn mini" data-f="${k}" aria-pressed="${filtro === k}">${v}</button>`).join('');
   $$('#filtros-pratos button').forEach((b) => b.onclick = () => { filtro = b.dataset.f; carregarPratos(); });
