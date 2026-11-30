@@ -231,13 +231,13 @@ rota('POST', '/api/rsvp', async (req, env) => {
   if (!['sim', 'talvez', 'nao'].includes(b.status)) throw new Erro(400, 'Escolha uma resposta.');
   const nome = texto(b.nome, 80, true);
   const acomp = g.acompanhante_permitido && b.status === 'sim' ? texto(b.acompanhante, 80) : '';
-  await env.DB.prepare(`UPDATE convidados SET nome=?, status=?, acompanhante=?, restricoes=?, observacoes=?, mural_ok=?, respondido_em=datetime('now') WHERE id=?`)
-    .bind(nome, b.status, acomp || null, texto(b.restricoes, 300), texto(b.observacoes, 600), b.mural_ok ? 1 : 0, g.id).run();
+  await env.DB.prepare(`UPDATE convidados SET nome=?, status=?, acompanhante=?, restricoes=?, observacoes=?, mural_ok=1, respondido_em=datetime('now') WHERE id=?`)
+    .bind(nome, b.status, acomp || null, texto(b.restricoes, 300), texto(b.observacoes, 600), g.id).run();
   await mudou(env); return json({ ok: true });
 });
 rota('GET', '/api/confirmados', async (req, env) => {
   await exigirConvidado(req, env).catch(async (e) => { if (!(await ehAdmin(req, env))) throw e; });
-  const { results } = await env.DB.prepare("SELECT nome, acompanhante FROM convidados WHERE status='sim' AND mural_ok=1 ORDER BY respondido_em").all();
+  const { results } = await env.DB.prepare("SELECT nome, acompanhante FROM convidados WHERE status='sim' ORDER BY respondido_em").all();
   return json(results.map((r) => ({ nome: r.nome, com_acompanhante: !!r.acompanhante })));
 });
 
@@ -299,7 +299,11 @@ rota('POST', '/api/quiz/iniciar', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   if (g.papel !== 'convidado') throw new Erro(403, 'Somente convidados.');
   if (c.quiz_estado !== 'aberto') throw new Erro(409, 'O quiz não está aberto.');
-  if (g.nome === 'Convidado') throw new Erro(409, 'Confirme sua presença com o seu nome para jogar o quiz.');
+  if (g.nome === 'Convidado') { // entrou sem link e ainda não disse o nome: o ranking precisa de um
+    const b = await req.json().catch(() => ({})); const nome = texto(b.nome, 80);
+    if (!nome || normalizar(nome) === 'convidado') throw new Erro(409, 'Digite o seu nome para jogar o quiz.');
+    await env.DB.prepare('UPDATE convidados SET nome=? WHERE id=?').bind(nome, g.id).run();
+  }
   await env.DB.prepare('INSERT OR IGNORE INTO tentativas (convidado_id, inicio_ms) VALUES (?, ?)').bind(g.id, Date.now()).run();
   return json({ ok: true });
 });

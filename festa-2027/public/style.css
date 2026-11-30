@@ -445,3 +445,5 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 .faltando .opcao.tem { border-style: solid; }
 .faltando .opcao small { color: var(--suave); margin-left: 4px; }
 .faltando span.rot { border: 0; padding: 0; color: var(--suave); font-size: .9rem; }
+
+@media (max-width: 420px) { .abas a, .abas button { font-size: .66rem; } .abas svg { width: 21px; height: 21px; } }

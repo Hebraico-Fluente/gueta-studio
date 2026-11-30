@@ -104,7 +104,6 @@
       <label id="campo-acomp" hidden>Nome do acompanhante (opcional) <input name="acompanhante" maxlength="80"></label>
       <label>Restrições alimentares <input name="restricoes" maxlength="300"></label>
       <label>Observações <textarea name="observacoes" maxlength="600" rows="2"></textarea></label>
-      <label class="check"><input type="checkbox" name="mural_ok"> Pode mostrar meu nome no mural de confirmados</label>
       <p class="aviso-privado">Recusas, restrições e observações ficam visíveis só para o aniversariante.</p>
       <button class="btn ouro">Enviar resposta</button>
       <p class="msg-form" role="status"></p>
@@ -219,11 +218,12 @@
   <a href="#inicio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>Início</a>
   <a href="#rsvp" data-recurso="rsvp"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4l-1 7a3 3 0 0 1-2 0zM16 3h-4M10 10v10M7 20h6M15.5 4l1.5 6.5a3 3 0 0 0 2.8-.6L18.5 3.6M18 10l1.6 8.5M16.5 19.5l5-1"/></svg>Presença</a>
   <a href="#jantar" data-recurso="jantar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 0 16 0zM12 4v2M2 12h20M8 20h8"/></svg>Jantar</a>
+  <a href="#quiz" data-recurso="quiz"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.1"/></svg>Quiz</a>
   <a href="#capsula" data-recurso="capsula"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>Cápsula</a>
   <button id="mais-abas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>Mais</button>
 </nav>
 <div id="menu-mais" class="menu-mais vidro" hidden>
-  <a href="#local"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Quando e onde</a><a href="#quiz" data-recurso="quiz"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Quiz</a><a href="#playlist" data-recurso="playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Playlist</a>
+  <a href="#local"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Quando e onde</a><a href="#playlist" data-recurso="playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>Playlist</a>
   <a href="#fotos" data-recurso="fotos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>Fotos</a><a href="#diversao" data-recurso="diversao"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.1M15 15v.1M15 9v.1M9 15v.1"/></svg>Diversão</a>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
