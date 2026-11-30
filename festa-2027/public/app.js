@@ -83,7 +83,7 @@ function pintarGeral() {
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
   $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
-  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'quiz', 'capsula', 'fotos', 'diversao']
+  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'quiz', 'local', 'jantar', 'playlist', 'capsula', 'fotos', 'diversao']
     : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'playlist', 'local', 'diversao', 'jantar']
     : ['depois', 'fotos', 'quiz', 'capsula', 'playlist', 'diversao'];
   const app = $('#app'); ordem.forEach((id) => app.insertBefore($('#' + id), $('.rodape')));
