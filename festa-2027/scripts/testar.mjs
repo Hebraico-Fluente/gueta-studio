@@ -81,19 +81,34 @@ const semNome = cliente(); await semNome('POST', '/api/entrar', { auto: true });
 const rn = await semNome('POST', '/api/quiz/iniciar');
 ok(rn.s === 409 && /Confirme sua presença/.test(rn.j.erro), 'quiz aberto pede a confirmação com nome a quem entrou sem nome');
 const q = (await ana('GET', '/api/quiz')).j;
-ok(q.perguntas.length > 0 && q.perguntas.every((x) => x.correta === undefined), 'respostas certas não vão ao navegador');
+ok(q.perguntas.length > 0 && q.perguntas.every((x) => x.certa === undefined), 'antes de responder, a resposta certa não vai ao navegador');
+ok((await ana('POST', '/api/quiz/responder', { id: q.perguntas[0].id, resposta: 0 })).s === 409, 'não responde sem começar o quiz');
 await ana('POST', '/api/quiz/iniciar');
 const certas = Object.fromEntries((await adm('GET', '/api/admin/perguntas')).j.map((x) => [x.id, x.correta]));
-const r1 = await ana('POST', '/api/quiz/enviar', { respostas: certas, pontos: 9999 });
-ok(r1.s === 200 && r1.j.pontos === undefined, 'envio aceito sem devolver pontuação');
-ok((await ana('POST', '/api/quiz/enviar', { respostas: certas })).s === 409, 'segunda tentativa recusada');
-ok((await bia('GET', '/api/quiz/ranking')).j.visivel === false, 'ranking oculto até o admin liberar');
-await bia('POST', '/api/quiz/iniciar'); await bia('POST', '/api/quiz/enviar', { respostas: { 1: 99, 2: '0' } });
+const ids = q.perguntas.map((x) => x.id);
+// Ana acerta tudo, vendo o retorno de cada pergunta
+const r0 = await ana('POST', '/api/quiz/responder', { id: ids[0], resposta: certas[ids[0]], pontos: 9999 });
+ok(r0.s === 200 && r0.j.correta === true && r0.j.certa === certas[ids[0]] && r0.j.pontos === 10, 'resposta certa: a pessoa vê na hora, e a pontuação vem do servidor (ignora pontos enviados)');
+ok((await ana('POST', '/api/quiz/responder', { id: ids[0], resposta: 0 })).s === 409, 'não dá para trocar a resposta depois de ver');
+const meio = (await ana('GET', '/api/quiz')).j;
+ok(meio.perguntas.find((x) => x.id === ids[0]).certa === certas[ids[0]] && meio.perguntas.slice(1).every((x) => x.certa === undefined), 'só a pergunta já respondida mostra a resposta certa');
+ok((await ana('POST', '/api/quiz/responder', { id: ids[1], resposta: 99 })).s === 400, 'alternativa inválida recusada');
+ok((await bia('GET', '/api/quiz/ranking')).j.visivel === false, 'ranking oculto até a pessoa terminar');
+let ultima; for (const id of ids.slice(1)) ultima = await ana('POST', '/api/quiz/responder', { id, resposta: certas[id] });
+ok(ultima.j.fim === true && ultima.j.pontos === ids.length * 10, 'a última resposta encerra a tentativa com a soma do servidor');
+ok((await ana('POST', '/api/quiz/responder', { id: ids[0], resposta: 0 })).s === 409, 'tentativa terminada não aceita mais respostas');
+ok((await ana('GET', '/api/quiz/ranking')).j.visivel === true, 'quem terminou já vê o ranking');
+// Dois toques ao mesmo tempo na mesma pergunta valem uma resposta só
+const par = cliente(); await par('POST', '/api/entrar', { auto: true }); await par('POST', '/api/rsvp', { status: 'sim', nome: 'Paulo Paralelo' }); await par('POST', '/api/quiz/iniciar');
+const dois = await Promise.all([par('POST', '/api/quiz/responder', { id: ids[0], resposta: certas[ids[0]] }), par('POST', '/api/quiz/responder', { id: ids[0], resposta: certas[ids[0]] })]);
+ok(dois.filter((x) => x.s === 200).length === 1 && (await par('GET', '/api/quiz')).j.tentativa.pontos === 10, 'resposta simultânea conta uma vez só');
+// Bia erra tudo
+await bia('POST', '/api/quiz/iniciar');
+for (const id of ids) { const errada = (certas[id] + 1) % 2 === certas[id] ? 0 : (certas[id] === 0 ? 1 : 0); const r = await bia('POST', '/api/quiz/responder', { id, resposta: errada }); if (r.j.correta !== false) ok(false, 'Bia deveria errar'); }
 const rk = (await adm('GET', '/api/quiz/ranking')).j.ranking;
-ok(rk[0].nome === 'Ana Teste' && rk[0].pontos === Object.keys(certas).length * 10, 'pontuação calculada no servidor, ignora o valor enviado');
-ok(rk.find((x) => x.nome === 'Bia Teste').pontos === 0, 'respostas inválidas valem zero');
+ok(rk[0].nome === 'Ana Teste' && rk[0].pontos === ids.length * 10 && rk.find((x) => x.nome === 'Bia Teste').pontos === 0, 'ranking ordenado por acertos, com desempate pelo tempo');
 await adm('PUT', '/api/admin/config', { quiz_vencedor_revelado: '1', quiz_estado: 'encerrado' });
-ok((await bia('GET', '/api/quiz')).j.perguntas[0].correta !== undefined, 'respostas certas aparecem depois de revelado');
+ok((await bia('GET', '/api/quiz/ranking')).j.vencedor_revelado === true, 'vencedor revelado pelo painel');
 // Playlist
 await ana('POST', '/api/musicas', { titulo: 'Evidências', artista: 'Chitãozinho & Xororó' });
 ok((await bia('POST', '/api/musicas', { titulo: 'evidencias', artista: 'chitaozinho & xororo' })).s === 409, 'música repetida recusada');

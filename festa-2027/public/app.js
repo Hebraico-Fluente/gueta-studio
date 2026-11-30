@@ -192,39 +192,51 @@ async function carregarPratos() {
 }
 
 // ───── quiz
-let quiz = null, respostas = {}, atual = 0;
+let quiz = null;
+const PONTOS = 10;
 async function carregarQuiz() {
   quiz = await api('/api/quiz'); const a = $('#quiz-area'); const t = quiz.tentativa;
   if (E.convidado.nome === 'Convidado' && !t && quiz.estado === 'aberto') { a.innerHTML = '<p class="lead">O quiz está aberto!</p><p class="sub">Para jogar, confirme sua presença com o seu nome. É com ele que você aparece no ranking.</p><a class="btn ouro" href="#rsvp">Ir para a confirmação</a>'; carregarRanking(); return; }
-  if (quiz.estado === 'fechado' && !t) a.innerHTML = `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir a competição, você terá <b>uma tentativa oficial</b>. Quem acertar mais (e mais rápido, em caso de empate) ganha: <b>${esc(quiz.brinde)}</b>.</p>`;
-  else if (t?.terminada || quiz.revelado || (quiz.estado === 'encerrado')) {
-    a.innerHTML = t?.terminada ? `<p class="lead">Tentativa enviada!</p><p class="sub">${quiz.revelado ? `Você fez <b>${t.pontos}</b> pontos.` : 'A pontuação e as respostas certas aparecem quando o vencedor for revelado.'}</p>` : `<p class="lead">O quiz foi encerrado.</p>`;
-    if (quiz.revelado && quiz.perguntas.length) a.innerHTML += quiz.perguntas.map((q) => `<div class="mt"><p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, i) => `<button class="btn ${i === q.correta ? 'certa' : t?.respostas?.[q.id] === i ? 'errada' : ''}" disabled>${i === q.correta ? '✓ ' : ''}${esc(o)}</button>`).join('')}</div></div>`).join('');
-  } else if (!t) a.innerHTML = `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.perguntas.length} perguntas e você tem <b>uma tentativa oficial</b>. O tempo conta como desempate. Prêmio: <b>${esc(quiz.brinde)}</b>.</p><button class="btn ouro grande" id="comecar-quiz">Começar</button>`;
-  else { respostas = JSON.parse(localStorage.getItem('quiz-resp') || '{}'); atual = Math.min(Object.keys(respostas).length, quiz.perguntas.length - 1); mostrarPergunta(); }
-  const c = $('#comecar-quiz'); if (c) c.onclick = async () => { c.disabled = true; try { await api('/api/quiz/iniciar', { method: 'POST' }); respostas = {}; localStorage.removeItem('quiz-resp'); atual = 0; quiz.tentativa = { iniciada: true }; mostrarPergunta(); } catch (e) { toast(e.message); c.disabled = false; } };
+  if (!t) {
+    a.innerHTML = quiz.estado === 'fechado' ? `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir, você responde uma pergunta por vez e vê na hora se acertou. No final, o ranking mostra quem conhece melhor o aniversariante. Prêmio: <b>${esc(quiz.brinde)}</b>.</p>`
+      : quiz.estado === 'encerrado' ? '<p class="lead">O quiz foi encerrado.</p>'
+      : `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.total} perguntas, uma tentativa só. Você vê a resposta certa depois de cada uma, e o tempo desempata. Prêmio: <b>${esc(quiz.brinde)}</b>.</p><button class="btn ouro grande" id="comecar-quiz">Começar</button>`;
+    const c = $('#comecar-quiz'); if (c) c.onclick = async () => { c.disabled = true; try { await api('/api/quiz/iniciar', { method: 'POST' }); await carregarQuiz(); } catch (e) { toast(e.message); c.disabled = false; } };
+  } else if (t.terminada || quiz.estado !== 'aberto') resultadoDoQuiz();
+  else { const prox = quiz.perguntas.findIndex((q) => !(q.id in t.respostas)); mostrarPergunta(prox < 0 ? 0 : prox); }
   carregarRanking();
 }
-function mostrarPergunta() {
-  const q = quiz.perguntas[atual], n = quiz.perguntas.length;
-  if (!q) { $('#quiz-area').innerHTML = '<p class="vazio">Nenhuma pergunta cadastrada.</p>'; return; }
-  $('#quiz-area').innerHTML = `<p class="rot">Pergunta ${atual + 1} de ${n} ${q.demo ? '<span class="demo">pergunta de demonstração</span>' : ''}</p>
-    <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${atual}"><i style="width:${(atual / n) * 100}%"></i></div>
-    <p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, i) => `<button class="btn" data-i="${i}" aria-pressed="${respostas[q.id] === i}">${esc(o)}</button>`).join('')}</div>
-    <div class="botoes">${atual > 0 ? '<button class="btn fantasma" id="q-voltar">Voltar</button>' : ''}</div>`;
-  $$('.opcoes button').forEach((b) => b.onclick = async () => {
-    respostas[q.id] = Number(b.dataset.i); localStorage.setItem('quiz-resp', JSON.stringify(respostas));
-    if (atual < n - 1) { atual++; mostrarPergunta(); return; }
-    if (!confirm('Enviar suas respostas? Esta é a sua tentativa oficial e não poderá ser refeita.')) return;
-    try { await api('/api/quiz/enviar', { method: 'POST', body: { respostas } }); localStorage.removeItem('quiz-resp'); confete($('#confete'), 3500); carregarQuiz(); } catch (e) { toast(e.message); }
+function mostrarPergunta(i) {
+  const q = quiz.perguntas[i], n = quiz.perguntas.length, a = $('#quiz-area');
+  if (!q) { a.innerHTML = '<p class="vazio">Nenhuma pergunta cadastrada.</p>'; return; }
+  a.innerHTML = `<p class="rot">Pergunta ${i + 1} de ${n} ${q.demo ? '<span class="demo">pergunta de demonstração</span>' : ''}</p>
+    <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><i style="width:${(i / n) * 100}%"></i></div>
+    <p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, k) => `<button class="btn" data-i="${k}">${esc(o)}</button>`).join('')}</div>
+    <div id="quiz-retorno" aria-live="polite"></div>`;
+  const botoes = $$('.opcoes button', a);
+  botoes.forEach((b) => b.onclick = async () => {
+    botoes.forEach((x) => x.disabled = true);
+    try {
+      const r = await api('/api/quiz/responder', { method: 'POST', body: { id: q.id, resposta: Number(b.dataset.i) } });
+      botoes[r.certa].classList.add('certa'); if (!r.correta) b.classList.add('errada'); else if (!calmo) confete($('#confete'), 900);
+      quiz.tentativa.respostas[q.id] = Number(b.dataset.i); quiz.tentativa.pontos = r.pontos; q.certa = r.certa;
+      const ultima = r.fim || i >= n - 1;
+      $('#quiz-retorno', a).innerHTML = `<p class="feedback ${r.correta ? 'ok' : 'erro'}">${r.correta ? 'Certo!' : `Não foi dessa vez. A resposta certa é: <b>${esc(q.opcoes[r.certa])}</b>.`}</p><button class="btn ouro" id="q-proxima">${ultima ? 'Ver o resultado' : 'Próxima pergunta'}</button>`;
+      $('#q-proxima').focus();
+      $('#q-proxima').onclick = () => { if (ultima) { confete($('#confete'), 3500); carregarQuiz(); } else mostrarPergunta(i + 1); };
+    } catch (e) { toast(e.message); carregarQuiz(); }
   });
-  const v = $('#q-voltar'); if (v) v.onclick = () => { atual--; mostrarPergunta(); };
+}
+function resultadoDoQuiz() {
+  const t = quiz.tentativa, a = $('#quiz-area'), acertos = t.pontos / PONTOS;
+  a.innerHTML = t.terminada ? `<p class="lead">Você acertou ${acertos} de ${quiz.total}.</p><p class="sub">O ranking abaixo mostra quem conhece melhor o aniversariante.</p>`
+    : `<p class="lead">O quiz foi encerrado.</p>`;
 }
 async function carregarRanking() {
   const r = await api('/api/quiz/ranking').catch(() => ({ visivel: false })); const el = $('#quiz-ranking');
   el.hidden = !r.visivel; if (!r.visivel) return;
-  el.innerHTML = `<h3>${r.vencedor_revelado ? 'Resultado final' : 'Ranking parcial'}</h3>${r.vencedor_revelado && r.ranking[0] ? `<p class="lead">Vencedor: <b>${esc(r.ranking[0].nome)}</b>!</p>` : ''}
-    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('') || '<li class="vazio">Ninguém respondeu ainda.</li>'}</ol>`;
+  el.innerHTML = `<h3>${r.vencedor_revelado ? 'Resultado final' : 'Quem conhece melhor o aniversariante'}</h3>${r.vencedor_revelado && r.ranking[0] ? `<p class="lead">Vencedor: <b>${esc(r.ranking[0].nome)}</b>!</p>` : ''}
+    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos / PONTOS} ${p.pontos / PONTOS === 1 ? 'acerto' : 'acertos'} · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('') || '<li class="vazio">Ninguém terminou ainda.</li>'}</ol>`;
   if (r.vencedor_revelado && !sessionStorage.getItem('viu-vencedor')) { sessionStorage.setItem('viu-vencedor', 1); confete($('#confete'), 3000); }
 }
 

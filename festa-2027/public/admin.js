@@ -87,8 +87,8 @@ async function jantar(el) {
 async function quiz(el) {
   const c = R.config; const ps = await api('/api/admin/perguntas'); const rk = await api('/api/quiz/ranking');
   el.innerHTML = `<div class="vidro"><p class="rot">Estado</p><div class="botoes">${['fechado', 'aberto', 'encerrado'].map((s) => `<button class="btn mini" data-s="${s}" aria-pressed="${c.quiz_estado === s}">${s}</button>`).join('')}</div>
-    <label class="check mt"><input type="checkbox" id="rk" ${c.quiz_ranking_visivel === '1' ? 'checked' : ''}> Mostrar ranking parcial aos convidados e na TV</label>
-    <label class="check"><input type="checkbox" id="vc" ${c.quiz_vencedor_revelado === '1' ? 'checked' : ''}> Revelar o vencedor e as respostas certas</label>
+    <label class="check mt"><input type="checkbox" id="rk" ${c.quiz_ranking_visivel === '1' ? 'checked' : ''}> Mostrar o ranking a todos desde já (quem termina o quiz já vê o ranking) e na TV</label>
+    <label class="check"><input type="checkbox" id="vc" ${c.quiz_vencedor_revelado === '1' ? 'checked' : ''}> Revelar o vencedor em destaque</label>
     <div class="botoes"><button class="btn mini fantasma" id="zerar">Apagar todas as tentativas</button></div></div>
     <div class="vidro"><h3>Ranking (${rk.ranking.length})</h3><ol class="ranking">${rk.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts · ${(p.tempo / 1000).toFixed(1)}s</span></li>`).join('')}</ol></div>
     <div class="vidro"><h3>Perguntas (${ps.length})</h3><div id="lista-q">${ps.map((q) => `<div class="mod-item"><div class="t"><b>${q.ordem}. ${esc(q.texto)}</b> ${q.demo ? '<span class="demo">demonstração</span>' : ''}<br><small>${q.opcoes.map((o, i) => i === q.correta ? `<b>✓ ${esc(o)}</b>` : esc(o)).join(' · ')}</small></div><button class="btn mini" data-e="${q.id}">Editar</button><button class="btn mini fantasma" data-x="${q.id}">Excluir</button></div>`).join('')}</div></div>
@@ -98,7 +98,7 @@ async function quiz(el) {
       <label class="check"><input type="checkbox" name="demo"> Pergunta de demonstração</label><button class="btn ouro">Salvar pergunta</button></form>`;
   $$('[data-s]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ quiz_estado: b.dataset.s }); abrir('quiz'); });
   $('#rk').onchange = (e) => salvarConfig({ quiz_ranking_visivel: e.target.checked ? '1' : '0' });
-  $('#vc').onchange = (e) => { if (e.target.checked && !confirm('Revelar o vencedor e as respostas? Isso também encerra o quiz.')) { e.target.checked = false; return; } salvarConfig({ quiz_vencedor_revelado: e.target.checked ? '1' : '0', ...(e.target.checked ? { quiz_estado: 'encerrado' } : {}) }).then(() => abrir('quiz')); };
+  $('#vc').onchange = (e) => { if (e.target.checked && !confirm('Revelar o vencedor? Isso também encerra o quiz.')) { e.target.checked = false; return; } salvarConfig({ quiz_vencedor_revelado: e.target.checked ? '1' : '0', ...(e.target.checked ? { quiz_estado: 'encerrado' } : {}) }).then(() => abrir('quiz')); };
   $('#zerar').onclick = async () => { if (prompt('Isso apaga todas as respostas. Digite APAGAR para confirmar.') === 'APAGAR') { await api('/api/admin/quiz/zerar', { method: 'POST' }); abrir('quiz'); } };
   const f = $('#f-q');
   $$('[data-e]', el).forEach((b) => b.onclick = () => { const q = ps.find((x) => x.id == b.dataset.e); f.id.value = q.id; f.tipo.value = q.tipo; f.texto.value = q.texto; f.opcoes.value = q.tipo === 'vf' ? '' : q.opcoes.join('\n'); f.correta.value = q.correta + 1; f.ordem.value = q.ordem; f.demo.checked = q.demo; f.scrollIntoView(); });

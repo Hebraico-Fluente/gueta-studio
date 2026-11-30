@@ -279,17 +279,21 @@ rota('DELETE', '/api/pratos/:id', async (req, env, p) => {
   await env.DB.prepare('DELETE FROM pratos WHERE id=?').bind(pr.id).run(); await mudou(env); return json({ ok: true });
 });
 
-// Quiz: as respostas certas nunca saem antes do resultado ser revelado.
+// Quiz: o convidado responde uma pergunta por vez e vê na hora se acertou. O servidor confere cada resposta,
+// guarda (não dá para trocar depois de ver) e soma os pontos: o navegador nunca manda nem calcula pontuação.
+// A resposta certa de uma pergunta só chega a quem já respondeu essa pergunta.
+const PONTOS_POR_ACERTO = 10;
 rota('GET', '/api/quiz', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   const t = await env.DB.prepare('SELECT * FROM tentativas WHERE convidado_id=?').bind(g.id).first();
   const revelado = c.quiz_vencedor_revelado === '1';
+  const respostas = t?.respostas ? JSON.parse(t.respostas) : {};
   const { results } = await env.DB.prepare('SELECT id, tipo, texto, opcoes, correta, demo FROM perguntas ORDER BY ordem, id').all();
-  const perguntas = results.map((q) => ({ id: q.id, tipo: q.tipo, texto: q.texto, opcoes: JSON.parse(q.opcoes), demo: !!q.demo, ...(revelado ? { correta: q.correta } : {}) }));
+  const perguntas = results.map((q) => ({ id: q.id, tipo: q.tipo, texto: q.texto, opcoes: JSON.parse(q.opcoes), demo: !!q.demo, ...(q.id in respostas ? { certa: q.correta } : {}) }));
   return json({
-    estado: c.quiz_estado, brinde: c.brinde_quiz, revelado,
-    tentativa: t ? { iniciada: true, terminada: !!t.fim_ms, pontos: t.fim_ms ? t.pontos : null, respostas: t.respostas ? JSON.parse(t.respostas) : null } : null,
-    perguntas: c.quiz_estado === 'aberto' || t?.fim_ms || revelado ? perguntas : [],
+    estado: c.quiz_estado, brinde: c.brinde_quiz, revelado, total: results.length,
+    tentativa: t ? { iniciada: true, terminada: !!t.fim_ms, pontos: t.pontos || 0, respostas } : null,
+    perguntas: c.quiz_estado === 'aberto' || t ? perguntas : [],
   });
 });
 rota('POST', '/api/quiz/iniciar', async (req, env) => {
@@ -300,32 +304,43 @@ rota('POST', '/api/quiz/iniciar', async (req, env) => {
   await env.DB.prepare('INSERT OR IGNORE INTO tentativas (convidado_id, inicio_ms) VALUES (?, ?)').bind(g.id, Date.now()).run();
   return json({ ok: true });
 });
-rota('POST', '/api/quiz/enviar', async (req, env) => {
+rota('POST', '/api/quiz/responder', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   if (c.quiz_estado !== 'aberto') throw new Erro(409, 'O quiz não está aberto.');
+  await freio(env, 'quiz:' + g.id, 120, 3600);
+  const b = await req.json();
   const t = await env.DB.prepare('SELECT * FROM tentativas WHERE convidado_id=?').bind(g.id).first();
   if (!t) throw new Erro(409, 'Comece o quiz primeiro.');
   if (t.fim_ms) throw new Erro(409, 'Você já usou sua tentativa oficial.');
-  const { respostas } = await req.json();
   const { results } = await env.DB.prepare('SELECT id, correta, opcoes FROM perguntas').all();
-  const limpas = {}; let pontos = 0;
-  for (const q of results) {
-    const r = respostas?.[q.id]; const n = Number.isInteger(r) && r >= 0 && r < JSON.parse(q.opcoes).length ? r : null;
-    limpas[q.id] = n; if (n === q.correta) pontos += 10;
-  }
-  const r = await env.DB.prepare('UPDATE tentativas SET fim_ms=?, respostas=?, pontos=? WHERE convidado_id=? AND fim_ms IS NULL').bind(Date.now(), JSON.stringify(limpas), pontos, g.id).run();
-  if (!r.meta.changes) throw new Erro(409, 'Você já usou sua tentativa oficial.');
-  await mudou(env); return json({ ok: true, enviado: true });
+  const q = results.find((x) => x.id === Number(b.id));
+  if (!q) throw new Erro(404, 'Pergunta não encontrada.');
+  const n = JSON.parse(q.opcoes).length;
+  if (!Number.isInteger(b.resposta) || b.resposta < 0 || b.resposta >= n) throw new Erro(400, 'Escolha uma das alternativas.');
+  const antes = t.respostas || '{}'; const respostas = JSON.parse(antes);
+  if (q.id in respostas) throw new Erro(409, 'Você já respondeu esta pergunta.');
+  const acertou = b.resposta === q.correta;
+  respostas[q.id] = b.resposta;
+  const pontos = (t.pontos || 0) + (acertou ? PONTOS_POR_ACERTO : 0);
+  const fim = results.every((x) => x.id in respostas);
+  // Troca só se ninguém gravou outra resposta no meio (dois toques ao mesmo tempo não contam duas vezes).
+  const r = await env.DB.prepare('UPDATE tentativas SET respostas=?, pontos=?, fim_ms=? WHERE convidado_id=? AND fim_ms IS NULL AND IFNULL(respostas, \'{}\')=?')
+    .bind(JSON.stringify(respostas), pontos, fim ? Date.now() : null, g.id, antes).run();
+  if (!r.meta.changes) throw new Erro(409, 'Resposta já registrada. Atualize a página.');
+  if (fim) await mudou(env);
+  return json({ ok: true, correta: acertou, certa: q.correta, pontos, fim, total: results.length });
 });
 async function ranking(env) {
   const { results } = await env.DB.prepare(`SELECT c.nome, t.pontos, (t.fim_ms - t.inicio_ms) tempo FROM tentativas t JOIN convidados c ON c.id = t.convidado_id
     WHERE t.fim_ms IS NOT NULL ORDER BY t.pontos DESC, tempo ASC, t.fim_ms ASC LIMIT 50`).all();
   return results;
 }
+// O ranking aparece para quem já terminou o quiz; o painel pode liberar antes para todos.
 rota('GET', '/api/quiz/ranking', async (req, env) => {
-  const adm = await ehAdmin(req, env); if (!adm) await exigirConvidado(req, env);
+  const adm = await ehAdmin(req, env); const g = adm ? null : await exigirConvidado(req, env);
   const c = await config(env);
-  if (!adm && c.quiz_ranking_visivel !== '1' && c.quiz_vencedor_revelado !== '1') return json({ visivel: false });
+  const terminou = g ? !!(await env.DB.prepare('SELECT 1 FROM tentativas WHERE convidado_id=? AND fim_ms IS NOT NULL').bind(g.id).first()) : false;
+  if (!adm && !terminou && c.quiz_ranking_visivel !== '1' && c.quiz_vencedor_revelado !== '1') return json({ visivel: false });
   return json({ visivel: true, vencedor_revelado: c.quiz_vencedor_revelado === '1', ranking: await ranking(env) });
 });
 
