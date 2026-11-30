@@ -54,9 +54,9 @@ function dadosDaFesta() {
 function modelos() {
   const f = dadosDaFesta();
   return {
-    convite: `Oi, {nome}! Vou comemorar o meu aniversário junto com a virada para 2027 e quero muito você lá.\n\nDia ${f.quando}\nEndereço: ${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar e sugere músicas:\n{link}\n\nSe não puder vir, me avise mesmo assim: ajuda muito na organização. Um abraço!`,
-    resposta: `Oi, {nome}! Ainda não vi a sua resposta para o meu aniversário e a virada, dia ${f.quando}. Pode confirmar (ou me avisar que não vai dar) por aqui?\n{link}\n\nIsso me ajuda a organizar comida e espaço. Obrigado!`,
-    lembrete: `Oi, {nome}! Amanhã é a festa! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe espero!`,
+    convite: `Oi, {nome}! Quero muito você na *minha festa de aniversário e festa da virada, juntas, na mesma noite*!\n\nDia ${f.quando}\nEndereço: ${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar e sugere músicas:\n{link}\n\nSe não puder vir, me avise mesmo assim: ajuda muito na organização. Um abraço!`,
+    resposta: `Oi, {nome}! Ainda não vi a sua resposta para a *minha festa de aniversário e festa da virada*, dia ${f.quando}. Pode confirmar (ou me avisar que não vai dar) por aqui?\n{link}\n\nIsso me ajuda a organizar comida e espaço. Obrigado!`,
+    lembrete: `Oi, {nome}! Amanhã é a *minha festa de aniversário e festa da virada*! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe espero!`,
   };
 }
 const mensagemPadrao = () => modelos().convite;
