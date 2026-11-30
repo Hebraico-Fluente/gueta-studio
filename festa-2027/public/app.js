@@ -65,7 +65,7 @@ async function sondar() {
 function carregarTudo() {
   const r = E.recursos;
   if (r.rsvp) carregarConfirmados(); if (r.jantar) carregarPratos(); if (r.quiz) carregarQuiz(); if (r.playlist) carregarMusicas();
-  if (r.mural) carregarMensagens(); if (r.capsula) carregarCapsula(); if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
+  if (r.capsula) carregarCapsula(); if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
 }
 
 // ───── geral e fases
@@ -83,9 +83,9 @@ function pintarGeral() {
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
   $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
-  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'mural', 'quiz', 'capsula', 'fotos', 'diversao']
-    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'mural', 'playlist', 'local', 'diversao', 'jantar']
-    : ['depois', 'fotos', 'quiz', 'mural', 'capsula', 'playlist', 'diversao'];
+  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'quiz', 'capsula', 'fotos', 'diversao']
+    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'playlist', 'local', 'diversao', 'jantar']
+    : ['depois', 'fotos', 'quiz', 'capsula', 'playlist', 'diversao'];
   const app = $('#app'); ordem.forEach((id) => app.insertBefore($('#' + id), $('.rodape')));
   if (f === 'depois') $('#local').hidden = true;
   pintarLocal(); pintarContadores();
@@ -147,12 +147,6 @@ function ligarFormularios() {
   const fm = $('#form-musica');
   fm.onsubmit = (e) => { e.preventDefault(); enviar(fm, async () => { await api('/api/musicas', { method: 'POST', body: { titulo: fm.titulo.value, artista: fm.artista.value, link: fm.link.value } }); fm.reset(); msgForm(fm, 'Sugestão enviada!'); carregarMusicas(); }); };
 
-  // mensagem
-  const fg = $('#form-mensagem'); fg.autor.value = g.nome === 'Convidado' ? '' : (g.nome || '');
-  fg.onsubmit = (e) => { e.preventDefault(); enviar(fg, async () => {
-    await api('/api/mensagens', { method: 'POST', body: { tipo: fg.tipo.value, texto: fg.texto.value, autor: fg.autor.value, cor: fg.cor.value, publica: fg.publica.value === '1', foto: await reduzir(fg.foto.files[0], 1200) } });
-    const pub = fg.publica.value === '1'; fg.texto.value = ''; fg.foto.value = ''; msgForm(fg, pub ? 'Mensagem publicada no mural!' : 'Mensagem enviada só para o aniversariante.');
-    confete($('#confete'), 1500); carregarMensagens(); }); };
 
   $('#sair').onclick = async () => { if (confirm('Sair deste aparelho? Você vai precisar do seu link para voltar.')) { await api('/api/sair', { method: 'POST' }); location.href = '/'; } };
   $('#mais-abas').onclick = () => { $('#menu-mais').hidden = !$('#menu-mais').hidden; };
@@ -192,39 +186,51 @@ async function carregarPratos() {
 }
 
 // ───── quiz
-let quiz = null, respostas = {}, atual = 0;
+let quiz = null;
+const PONTOS = 10;
 async function carregarQuiz() {
   quiz = await api('/api/quiz'); const a = $('#quiz-area'); const t = quiz.tentativa;
   if (E.convidado.nome === 'Convidado' && !t && quiz.estado === 'aberto') { a.innerHTML = '<p class="lead">O quiz está aberto!</p><p class="sub">Para jogar, confirme sua presença com o seu nome. É com ele que você aparece no ranking.</p><a class="btn ouro" href="#rsvp">Ir para a confirmação</a>'; carregarRanking(); return; }
-  if (quiz.estado === 'fechado' && !t) a.innerHTML = `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir a competição, você terá <b>uma tentativa oficial</b>. Quem acertar mais (e mais rápido, em caso de empate) ganha: <b>${esc(quiz.brinde)}</b>.</p>`;
-  else if (t?.terminada || quiz.revelado || (quiz.estado === 'encerrado')) {
-    a.innerHTML = t?.terminada ? `<p class="lead">Tentativa enviada!</p><p class="sub">${quiz.revelado ? `Você fez <b>${t.pontos}</b> pontos.` : 'A pontuação e as respostas certas aparecem quando o vencedor for revelado.'}</p>` : `<p class="lead">O quiz foi encerrado.</p>`;
-    if (quiz.revelado && quiz.perguntas.length) a.innerHTML += quiz.perguntas.map((q) => `<div class="mt"><p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, i) => `<button class="btn ${i === q.correta ? 'certa' : t?.respostas?.[q.id] === i ? 'errada' : ''}" disabled>${i === q.correta ? '✓ ' : ''}${esc(o)}</button>`).join('')}</div></div>`).join('');
-  } else if (!t) a.innerHTML = `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.perguntas.length} perguntas e você tem <b>uma tentativa oficial</b>. O tempo conta como desempate. Prêmio: <b>${esc(quiz.brinde)}</b>.</p><button class="btn ouro grande" id="comecar-quiz">Começar</button>`;
-  else { respostas = JSON.parse(localStorage.getItem('quiz-resp') || '{}'); atual = Math.min(Object.keys(respostas).length, quiz.perguntas.length - 1); mostrarPergunta(); }
-  const c = $('#comecar-quiz'); if (c) c.onclick = async () => { c.disabled = true; try { await api('/api/quiz/iniciar', { method: 'POST' }); respostas = {}; localStorage.removeItem('quiz-resp'); atual = 0; quiz.tentativa = { iniciada: true }; mostrarPergunta(); } catch (e) { toast(e.message); c.disabled = false; } };
+  if (!t) {
+    a.innerHTML = quiz.estado === 'fechado' ? `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir, você responde uma pergunta por vez e vê na hora se acertou. No final, o ranking mostra quem conhece melhor o aniversariante. Prêmio: <b>${esc(quiz.brinde)}</b>.</p>`
+      : quiz.estado === 'encerrado' ? '<p class="lead">O quiz foi encerrado.</p>'
+      : `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.total} perguntas, uma tentativa só. Você vê a resposta certa depois de cada uma, e o tempo desempata. Prêmio: <b>${esc(quiz.brinde)}</b>.</p><button class="btn ouro grande" id="comecar-quiz">Começar</button>`;
+    const c = $('#comecar-quiz'); if (c) c.onclick = async () => { c.disabled = true; try { await api('/api/quiz/iniciar', { method: 'POST' }); await carregarQuiz(); } catch (e) { toast(e.message); c.disabled = false; } };
+  } else if (t.terminada || quiz.estado !== 'aberto') resultadoDoQuiz();
+  else { const prox = quiz.perguntas.findIndex((q) => !(q.id in t.respostas)); mostrarPergunta(prox < 0 ? 0 : prox); }
   carregarRanking();
 }
-function mostrarPergunta() {
-  const q = quiz.perguntas[atual], n = quiz.perguntas.length;
-  if (!q) { $('#quiz-area').innerHTML = '<p class="vazio">Nenhuma pergunta cadastrada.</p>'; return; }
-  $('#quiz-area').innerHTML = `<p class="rot">Pergunta ${atual + 1} de ${n} ${q.demo ? '<span class="demo">pergunta de demonstração</span>' : ''}</p>
-    <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${atual}"><i style="width:${(atual / n) * 100}%"></i></div>
-    <p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, i) => `<button class="btn" data-i="${i}" aria-pressed="${respostas[q.id] === i}">${esc(o)}</button>`).join('')}</div>
-    <div class="botoes">${atual > 0 ? '<button class="btn fantasma" id="q-voltar">Voltar</button>' : ''}</div>`;
-  $$('.opcoes button').forEach((b) => b.onclick = async () => {
-    respostas[q.id] = Number(b.dataset.i); localStorage.setItem('quiz-resp', JSON.stringify(respostas));
-    if (atual < n - 1) { atual++; mostrarPergunta(); return; }
-    if (!confirm('Enviar suas respostas? Esta é a sua tentativa oficial e não poderá ser refeita.')) return;
-    try { await api('/api/quiz/enviar', { method: 'POST', body: { respostas } }); localStorage.removeItem('quiz-resp'); confete($('#confete'), 3500); carregarQuiz(); } catch (e) { toast(e.message); }
+function mostrarPergunta(i) {
+  const q = quiz.perguntas[i], n = quiz.perguntas.length, a = $('#quiz-area');
+  if (!q) { a.innerHTML = '<p class="vazio">Nenhuma pergunta cadastrada.</p>'; return; }
+  a.innerHTML = `<p class="rot">Pergunta ${i + 1} de ${n} ${q.demo ? '<span class="demo">pergunta de demonstração</span>' : ''}</p>
+    <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><i style="width:${(i / n) * 100}%"></i></div>
+    <p class="pergunta">${esc(q.texto)}</p><div class="opcoes">${q.opcoes.map((o, k) => `<button class="btn" data-i="${k}">${esc(o)}</button>`).join('')}</div>
+    <div id="quiz-retorno" aria-live="polite"></div>`;
+  const botoes = $$('.opcoes button', a);
+  botoes.forEach((b) => b.onclick = async () => {
+    botoes.forEach((x) => x.disabled = true);
+    try {
+      const r = await api('/api/quiz/responder', { method: 'POST', body: { id: q.id, resposta: Number(b.dataset.i) } });
+      botoes[r.certa].classList.add('certa'); if (!r.correta) b.classList.add('errada'); else if (!calmo) confete($('#confete'), 900);
+      quiz.tentativa.respostas[q.id] = Number(b.dataset.i); quiz.tentativa.pontos = r.pontos; q.certa = r.certa;
+      const ultima = r.fim || i >= n - 1;
+      $('#quiz-retorno', a).innerHTML = `<p class="feedback ${r.correta ? 'ok' : 'erro'}">${r.correta ? 'Certo!' : `Não foi dessa vez. A resposta certa é: <b>${esc(q.opcoes[r.certa])}</b>.`}</p><button class="btn ouro" id="q-proxima">${ultima ? 'Ver o resultado' : 'Próxima pergunta'}</button>`;
+      $('#q-proxima').focus();
+      $('#q-proxima').onclick = () => { if (ultima) { confete($('#confete'), 3500); carregarQuiz(); } else mostrarPergunta(i + 1); };
+    } catch (e) { toast(e.message); carregarQuiz(); }
   });
-  const v = $('#q-voltar'); if (v) v.onclick = () => { atual--; mostrarPergunta(); };
+}
+function resultadoDoQuiz() {
+  const t = quiz.tentativa, a = $('#quiz-area'), acertos = t.pontos / PONTOS;
+  a.innerHTML = t.terminada ? `<p class="lead">Você acertou ${acertos} de ${quiz.total}.</p><p class="sub">O ranking abaixo mostra quem conhece melhor o aniversariante.</p>`
+    : `<p class="lead">O quiz foi encerrado.</p>`;
 }
 async function carregarRanking() {
   const r = await api('/api/quiz/ranking').catch(() => ({ visivel: false })); const el = $('#quiz-ranking');
   el.hidden = !r.visivel; if (!r.visivel) return;
-  el.innerHTML = `<h3>${r.vencedor_revelado ? 'Resultado final' : 'Ranking parcial'}</h3>${r.vencedor_revelado && r.ranking[0] ? `<p class="lead">Vencedor: <b>${esc(r.ranking[0].nome)}</b>!</p>` : ''}
-    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('') || '<li class="vazio">Ninguém respondeu ainda.</li>'}</ol>`;
+  el.innerHTML = `<h3>${r.vencedor_revelado ? 'Resultado final' : 'Quem conhece melhor o aniversariante'}</h3>${r.vencedor_revelado && r.ranking[0] ? `<p class="lead">Vencedor: <b>${esc(r.ranking[0].nome)}</b>!</p>` : ''}
+    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos / PONTOS} ${p.pontos / PONTOS === 1 ? 'acerto' : 'acertos'} · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('') || '<li class="vazio">Ninguém terminou ainda.</li>'}</ol>`;
   if (r.vencedor_revelado && !sessionStorage.getItem('viu-vencedor')) { sessionStorage.setItem('viu-vencedor', 1); confete($('#confete'), 3000); }
 }
 
@@ -239,22 +245,6 @@ async function carregarMusicas() {
     ${s.meu ? `<button class="btn mini fantasma" data-x="${s.id}" aria-label="Excluir">✕</button>` : ''}</li>`).join('') : '<li class="vazio">Nenhuma sugestão ainda. Qual música não pode faltar?</li>';
   $$('#lista-musicas [data-v]').forEach((b) => b.onclick = async () => { await api(`/api/musicas/${b.dataset.v}/voto`, { method: 'POST' }); carregarMusicas(); });
   $$('#lista-musicas [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua sugestão?')) { await api('/api/musicas/' + b.dataset.x, { method: 'DELETE' }); carregarMusicas(); } });
-}
-
-const IC = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const ROT_REACAO = { amei: IC('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>') + 'Amei', rindo: IC('<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4M9 9.5v.1M15 9.5v.1"/>') + 'Rindo', brinde: IC('<path d="M8 3h8l-.6 6a3.4 3.4 0 0 1-6.8 0zM12 12.4V20M8.5 20h7"/>') + 'Brinde', emocionei: IC('<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>') + 'Emocionei' };
-// ───── mural
-async function carregarMensagens() {
-  const l = await api('/api/mensagens');
-  $('#lista-mensagens').innerHTML = l.length ? l.map((m) => `<article class="cartao ${m.cor}">
-    ${m.meu ? `<button class="excluir" data-x="${m.id}" aria-label="Excluir mensagem">✕</button>` : ''}
-    ${!m.publica ? '<span class="privada"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>privada, só o aniversariante lê</span>' : ''}
-    ${m.foto ? `<img src="${m.foto}" alt="Foto enviada por ${esc(m.autor)}" loading="lazy">` : ''}
-    <p>${esc(m.texto)}</p><span class="assina">${esc(m.autor)}</span>
-    ${m.publica ? `<div class="reacoes">${m.reacoes.map((r) => `<button data-m="${m.id}" data-e="${r.emoji}" aria-pressed="${r.minha}">${ROT_REACAO[r.emoji]}${r.n ? ` <b>${r.n}</b>` : ''}</button>`).join('')}</div>` : ''}
-  </article>`).join('') : '';
-  $$('#lista-mensagens [data-m]').forEach((b) => b.onclick = async () => { await api(`/api/mensagens/${b.dataset.m}/reacao`, { method: 'POST', body: { emoji: b.dataset.e } }); carregarMensagens(); });
-  $$('#lista-mensagens [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua mensagem?')) { await api('/api/mensagens/' + b.dataset.x, { method: 'DELETE' }); carregarMensagens(); } });
 }
 
 // ───── cápsula

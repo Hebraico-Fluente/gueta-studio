@@ -8,7 +8,6 @@ const ABERTURA_REAL = Date.parse('2028-01-01T00:00:00-03:00');
 let ABERTURA_CAPSULAS = ABERTURA_REAL;
 const MAX_FOTO = 6 * 1024 * 1024;
 const CATEGORIAS = ['entradas', 'principais', 'acompanhamentos', 'vegetarianos', 'sobremesas', 'bebidas', 'outros'];
-const EMOJIS = ['amei', 'rindo', 'brinde', 'emocionei'];
 const ENQUETES = { 'primeiro-a-dancar': null, 'musica-da-virada': null };
 
 const PADRAO = {
@@ -32,7 +31,7 @@ const PADRAO = {
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
   quiz_ranking_visivel: '0',
   quiz_vencedor_revelado: '0',
-  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, mural: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, easter: 1 }),
+  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, easter: 1 }),
 };
 
 // ───────────────────────── utilidades
@@ -279,17 +278,21 @@ rota('DELETE', '/api/pratos/:id', async (req, env, p) => {
   await env.DB.prepare('DELETE FROM pratos WHERE id=?').bind(pr.id).run(); await mudou(env); return json({ ok: true });
 });
 
-// Quiz: as respostas certas nunca saem antes do resultado ser revelado.
+// Quiz: o convidado responde uma pergunta por vez e vê na hora se acertou. O servidor confere cada resposta,
+// guarda (não dá para trocar depois de ver) e soma os pontos: o navegador nunca manda nem calcula pontuação.
+// A resposta certa de uma pergunta só chega a quem já respondeu essa pergunta.
+const PONTOS_POR_ACERTO = 10;
 rota('GET', '/api/quiz', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   const t = await env.DB.prepare('SELECT * FROM tentativas WHERE convidado_id=?').bind(g.id).first();
   const revelado = c.quiz_vencedor_revelado === '1';
+  const respostas = t?.respostas ? JSON.parse(t.respostas) : {};
   const { results } = await env.DB.prepare('SELECT id, tipo, texto, opcoes, correta, demo FROM perguntas ORDER BY ordem, id').all();
-  const perguntas = results.map((q) => ({ id: q.id, tipo: q.tipo, texto: q.texto, opcoes: JSON.parse(q.opcoes), demo: !!q.demo, ...(revelado ? { correta: q.correta } : {}) }));
+  const perguntas = results.map((q) => ({ id: q.id, tipo: q.tipo, texto: q.texto, opcoes: JSON.parse(q.opcoes), demo: !!q.demo, ...(q.id in respostas ? { certa: q.correta } : {}) }));
   return json({
-    estado: c.quiz_estado, brinde: c.brinde_quiz, revelado,
-    tentativa: t ? { iniciada: true, terminada: !!t.fim_ms, pontos: t.fim_ms ? t.pontos : null, respostas: t.respostas ? JSON.parse(t.respostas) : null } : null,
-    perguntas: c.quiz_estado === 'aberto' || t?.fim_ms || revelado ? perguntas : [],
+    estado: c.quiz_estado, brinde: c.brinde_quiz, revelado, total: results.length,
+    tentativa: t ? { iniciada: true, terminada: !!t.fim_ms, pontos: t.pontos || 0, respostas } : null,
+    perguntas: c.quiz_estado === 'aberto' || t ? perguntas : [],
   });
 });
 rota('POST', '/api/quiz/iniciar', async (req, env) => {
@@ -300,32 +303,43 @@ rota('POST', '/api/quiz/iniciar', async (req, env) => {
   await env.DB.prepare('INSERT OR IGNORE INTO tentativas (convidado_id, inicio_ms) VALUES (?, ?)').bind(g.id, Date.now()).run();
   return json({ ok: true });
 });
-rota('POST', '/api/quiz/enviar', async (req, env) => {
+rota('POST', '/api/quiz/responder', async (req, env) => {
   const g = await exigirConvidado(req, env); const c = await config(env);
   if (c.quiz_estado !== 'aberto') throw new Erro(409, 'O quiz não está aberto.');
+  await freio(env, 'quiz:' + g.id, 120, 3600);
+  const b = await req.json();
   const t = await env.DB.prepare('SELECT * FROM tentativas WHERE convidado_id=?').bind(g.id).first();
   if (!t) throw new Erro(409, 'Comece o quiz primeiro.');
   if (t.fim_ms) throw new Erro(409, 'Você já usou sua tentativa oficial.');
-  const { respostas } = await req.json();
   const { results } = await env.DB.prepare('SELECT id, correta, opcoes FROM perguntas').all();
-  const limpas = {}; let pontos = 0;
-  for (const q of results) {
-    const r = respostas?.[q.id]; const n = Number.isInteger(r) && r >= 0 && r < JSON.parse(q.opcoes).length ? r : null;
-    limpas[q.id] = n; if (n === q.correta) pontos += 10;
-  }
-  const r = await env.DB.prepare('UPDATE tentativas SET fim_ms=?, respostas=?, pontos=? WHERE convidado_id=? AND fim_ms IS NULL').bind(Date.now(), JSON.stringify(limpas), pontos, g.id).run();
-  if (!r.meta.changes) throw new Erro(409, 'Você já usou sua tentativa oficial.');
-  await mudou(env); return json({ ok: true, enviado: true });
+  const q = results.find((x) => x.id === Number(b.id));
+  if (!q) throw new Erro(404, 'Pergunta não encontrada.');
+  const n = JSON.parse(q.opcoes).length;
+  if (!Number.isInteger(b.resposta) || b.resposta < 0 || b.resposta >= n) throw new Erro(400, 'Escolha uma das alternativas.');
+  const antes = t.respostas || '{}'; const respostas = JSON.parse(antes);
+  if (q.id in respostas) throw new Erro(409, 'Você já respondeu esta pergunta.');
+  const acertou = b.resposta === q.correta;
+  respostas[q.id] = b.resposta;
+  const pontos = (t.pontos || 0) + (acertou ? PONTOS_POR_ACERTO : 0);
+  const fim = results.every((x) => x.id in respostas);
+  // Troca só se ninguém gravou outra resposta no meio (dois toques ao mesmo tempo não contam duas vezes).
+  const r = await env.DB.prepare('UPDATE tentativas SET respostas=?, pontos=?, fim_ms=? WHERE convidado_id=? AND fim_ms IS NULL AND IFNULL(respostas, \'{}\')=?')
+    .bind(JSON.stringify(respostas), pontos, fim ? Date.now() : null, g.id, antes).run();
+  if (!r.meta.changes) throw new Erro(409, 'Resposta já registrada. Atualize a página.');
+  if (fim) await mudou(env);
+  return json({ ok: true, correta: acertou, certa: q.correta, pontos, fim, total: results.length });
 });
 async function ranking(env) {
   const { results } = await env.DB.prepare(`SELECT c.nome, t.pontos, (t.fim_ms - t.inicio_ms) tempo FROM tentativas t JOIN convidados c ON c.id = t.convidado_id
     WHERE t.fim_ms IS NOT NULL ORDER BY t.pontos DESC, tempo ASC, t.fim_ms ASC LIMIT 50`).all();
   return results;
 }
+// O ranking aparece para quem já terminou o quiz; o painel pode liberar antes para todos.
 rota('GET', '/api/quiz/ranking', async (req, env) => {
-  const adm = await ehAdmin(req, env); if (!adm) await exigirConvidado(req, env);
+  const adm = await ehAdmin(req, env); const g = adm ? null : await exigirConvidado(req, env);
   const c = await config(env);
-  if (!adm && c.quiz_ranking_visivel !== '1' && c.quiz_vencedor_revelado !== '1') return json({ visivel: false });
+  const terminou = g ? !!(await env.DB.prepare('SELECT 1 FROM tentativas WHERE convidado_id=? AND fim_ms IS NOT NULL').bind(g.id).first()) : false;
+  if (!adm && !terminou && c.quiz_ranking_visivel !== '1' && c.quiz_vencedor_revelado !== '1') return json({ visivel: false });
   return json({ visivel: true, vencedor_revelado: c.quiz_vencedor_revelado === '1', ranking: await ranking(env) });
 });
 
@@ -356,42 +370,6 @@ rota('DELETE', '/api/musicas/:id', async (req, env, p) => {
   const r = adm ? await env.DB.prepare('DELETE FROM musicas WHERE id=?').bind(Number(p.id)).run() : await env.DB.prepare('DELETE FROM musicas WHERE id=? AND convidado_id=?').bind(Number(p.id), g.id).run();
   if (!r.meta.changes) throw new Erro(403, 'Só quem sugeriu pode excluir.');
   await env.DB.prepare('DELETE FROM votos_musica WHERE musica_id=?').bind(Number(p.id)).run(); await mudou(env); return json({ ok: true });
-});
-
-// Mural de mensagens
-const TIPOS_MSG = ['desejo', 'memoria', 'historia', 'carinho'];
-rota('GET', '/api/mensagens', async (req, env) => {
-  const g = await convidado(req, env); const adm = await ehAdmin(req, env); if (!g && !adm) throw new Erro(401, 'Abra o seu link de convite.');
-  const gid = g?.id || 0;
-  const { results } = await env.DB.prepare('SELECT id, convidado_id, autor, tipo, texto, foto, cor, publica, criado_em FROM mensagens WHERE oculta = 0 AND (publica = 1 OR convidado_id = ?) ORDER BY id DESC LIMIT 200').bind(gid).all();
-  const { results: rs } = await env.DB.prepare('SELECT mensagem_id, emoji, count(*) n, max(convidado_id = ?) minha FROM reacoes GROUP BY mensagem_id, emoji').bind(gid).all();
-  return json(results.map((m) => ({ ...m, convidado_id: undefined, meu: m.convidado_id === gid, publica: !!m.publica, foto: m.foto ? '/api/img/' + encodeURIComponent(m.foto) : null,
-    reacoes: EMOJIS.map((e) => { const r = rs.find((x) => x.mensagem_id === m.id && x.emoji === e); return { emoji: e, n: r?.n || 0, minha: !!r?.minha }; }) })));
-});
-rota('POST', '/api/mensagens', async (req, env) => {
-  const g = await exigirConvidado(req, env); await freio(env, 'msg:' + g.id, 10, 3600);
-  const b = await req.json(); const t = texto(b.texto, 1500, true); const tipo = TIPOS_MSG.includes(b.tipo) ? b.tipo : 'carinho';
-  const ultima = await env.DB.prepare('SELECT 1 FROM (SELECT texto FROM mensagens WHERE convidado_id=? ORDER BY id DESC LIMIT 5) WHERE texto=?').bind(g.id, t).first();
-  if (ultima) throw new Erro(409, 'Essa mensagem já foi enviada.');
-  const foto = await guardarFoto(env, b.foto, 'mensagens');
-  await env.DB.prepare('INSERT INTO mensagens (convidado_id, autor, tipo, texto, foto, cor, publica) VALUES (?,?,?,?,?,?,?)')
-    .bind(g.id, texto(b.autor, 80) || g.nome, tipo, t, foto, /^(ouro|champagne|noite|rose)$/.test(b.cor) ? b.cor : 'ouro', b.publica ? 1 : 0).run();
-  await mudou(env); return json({ ok: true });
-});
-rota('DELETE', '/api/mensagens/:id', async (req, env, p) => {
-  const adm = await ehAdmin(req, env); const g = adm ? null : await exigirConvidado(req, env);
-  const m = await env.DB.prepare('SELECT * FROM mensagens WHERE id=?').bind(Number(p.id)).first();
-  if (!m || (!adm && m.convidado_id !== g.id)) throw new Erro(403, 'Só quem escreveu pode excluir.');
-  if (m.foto) await env.FOTOS.delete(m.foto);
-  await env.DB.batch([env.DB.prepare('DELETE FROM reacoes WHERE mensagem_id=?').bind(m.id), env.DB.prepare('DELETE FROM mensagens WHERE id=?').bind(m.id)]);
-  await mudou(env); return json({ ok: true });
-});
-rota('POST', '/api/mensagens/:id/reacao', async (req, env, p) => {
-  const g = await exigirConvidado(req, env); const { emoji } = await req.json(); if (!EMOJIS.includes(emoji)) throw new Erro(400, 'Reação inválida.');
-  const id = Number(p.id);
-  const r = await env.DB.prepare('DELETE FROM reacoes WHERE mensagem_id=? AND convidado_id=? AND emoji=?').bind(id, g.id, emoji).run();
-  if (!r.meta.changes) await env.DB.prepare('INSERT OR IGNORE INTO reacoes (mensagem_id, convidado_id, emoji) SELECT id, ?, ? FROM mensagens WHERE id=? AND publica=1 AND oculta=0').bind(g.id, emoji, id).run();
-  await mudou(env); return json({ ok: true });
 });
 
 // Cápsula do tempo
@@ -458,7 +436,7 @@ rota('DELETE', '/api/fotos/:id', async (req, env, p) => {
 rota('GET', '/api/img/:chave', async (req, env, p) => {
   if (!(await convidado(req, env)) && !(await ehAdmin(req, env))) throw new Erro(401, 'Sem acesso.');
   const chave = decodeURIComponent(p.chave);
-  if (!/^(pratos|mensagens|album|perfil)\/[\w.-]+$/.test(chave)) throw new Erro(404, 'Não encontrado.');
+  if (!/^(pratos|album|perfil)\/[\w.-]+$/.test(chave)) throw new Erro(404, 'Não encontrado.');
   const o = await env.FOTOS.get(chave); if (!o) throw new Erro(404, 'Não encontrado.');
   return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } });
 });
@@ -486,10 +464,9 @@ rota('POST', '/api/brinde', async (req, env) => {
 rota('GET', '/api/tv', async (req, env) => {
   const g = await convidado(req, env); if (!(g && g.papel === 'tv') && !(await ehAdmin(req, env))) throw new Erro(401, 'Esta tela precisa do link da TV.');
   const c = await config(env);
-  const { results: msgs } = await env.DB.prepare('SELECT autor, texto, cor FROM mensagens WHERE publica=1 AND oculta=0 ORDER BY id DESC LIMIT 30').all();
   const { results: fotos } = await env.DB.prepare('SELECT chave, legenda FROM fotos WHERE oculta=0 ORDER BY id DESC LIMIT 30').all();
   const { results: brindes } = await env.DB.prepare('SELECT autor, criado_em FROM brindes ORDER BY id DESC LIMIT 5').all();
-  return json({ aniversariante: c.aniversariante, url_site: c.url_site || new URL(req.url).origin, agora: Date.now(), fase: fase(c), mensagens: msgs,
+  return json({ aniversariante: c.aniversariante, url_site: c.url_site || new URL(req.url).origin, agora: Date.now(), fase: fase(c),
     fotos: fotos.map((f) => ({ url: '/api/img/' + encodeURIComponent(f.chave), legenda: f.legenda })), brindes,
     ranking: c.quiz_ranking_visivel === '1' || c.quiz_vencedor_revelado === '1' ? (await ranking(env)).slice(0, 5) : null });
 });
@@ -513,7 +490,7 @@ rota('POST', '/api/admin/sair', async () => json({ ok: true }, 200, { 'Set-Cooki
 rota('GET', '/api/admin/resumo', async (req, env) => {
   await exigirAdmin(req, env); const c = await config(env);
   const q = (s) => env.DB.prepare(s).first();
-  const { results: convidados } = await env.DB.prepare('SELECT id, nome, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em FROM convidados ORDER BY nome').all();
+  const { results: convidados } = await env.DB.prepare('SELECT id, nome, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em, (SELECT enviado_em FROM envios WHERE convidado_id = convidados.id) enviado_em FROM convidados ORDER BY nome').all();
   const { results: pratos } = await env.DB.prepare('SELECT categoria, count(*) n FROM pratos GROUP BY categoria').all();
   return json({
     config: c, fase: fase(c), convidados,
@@ -522,7 +499,7 @@ rota('GET', '/api/admin/resumo', async (req, env) => {
       nao: convidados.filter((g) => g.status === 'nao').length, sem_resposta: convidados.filter((g) => !g.status && g.papel === 'convidado').length,
       acompanhantes: convidados.filter((g) => g.status === 'sim' && g.acompanhante).length,
       pratos: Object.fromEntries(CATEGORIAS.map((k) => [k, pratos.find((p) => p.categoria === k)?.n || 0])),
-      mensagens: (await q('SELECT count(*) n FROM mensagens')).n, fotos: (await q('SELECT count(*) n FROM fotos')).n,
+      fotos: (await q('SELECT count(*) n FROM fotos')).n,
       musicas: (await q('SELECT count(*) n FROM musicas')).n, capsulas: (await q('SELECT count(*) n FROM capsulas')).n,
       quiz: (await q('SELECT count(*) n FROM tentativas WHERE fim_ms IS NOT NULL')).n,
       brindes: (await q('SELECT count(*) n FROM brindes')).n,
@@ -557,9 +534,9 @@ rota('POST', '/api/admin/convidados', async (req, env) => {
   const nomes = Array.isArray(b.nomes) ? b.nomes : [b.nome]; const criados = [];
   for (const n of nomes.slice(0, 200)) {
     const nome = texto(n, 80); if (!nome) continue; const t = aleatorio();
-    await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido) VALUES (?,?,?,?)')
+    const r = await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido) VALUES (?,?,?,?)')
       .bind(await sha256(t), nome, b.papel === 'tv' ? 'tv' : 'convidado', b.acompanhante_permitido ? 1 : 0).run();
-    criados.push({ nome, link: (new URL(req.url).origin) + (b.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
+    criados.push({ id: r.meta.last_row_id, nome, link: (new URL(req.url).origin) + (b.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
   }
   await mudou(env); return json({ criados });
 });
@@ -572,13 +549,22 @@ rota('POST', '/api/admin/convidados/:id/novo-link', async (req, env, p) => {
   await exigirAdmin(req, env); const t = aleatorio();
   const g = await env.DB.prepare('UPDATE convidados SET token_hash=? WHERE id=? RETURNING papel').bind(await sha256(t), Number(p.id)).first();
   if (!g) throw new Erro(404, 'Convidado não encontrado.');
+  await env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(Number(p.id)).run(); // o link antigo deixou de valer: falta reenviar
   return json({ link: new URL(req.url).origin + (g.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
+});
+rota('POST', '/api/admin/convidados/:id/enviado', async (req, env, p) => {
+  await exigirAdmin(req, env); const { enviado } = await req.json(); const id = Number(p.id);
+  if (!(await env.DB.prepare('SELECT 1 FROM convidados WHERE id=?').bind(id).first())) throw new Erro(404, 'Convidado não encontrado.');
+  if (enviado) await env.DB.prepare("INSERT INTO envios (convidado_id) VALUES (?) ON CONFLICT(convidado_id) DO UPDATE SET enviado_em = datetime('now')").bind(id).run();
+  else await env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(id).run();
+  const r = await env.DB.prepare('SELECT enviado_em FROM envios WHERE convidado_id=?').bind(id).first();
+  return json({ ok: true, enviado_em: r?.enviado_em || null });
 });
 rota('DELETE', '/api/admin/convidados/:id', async (req, env, p) => {
   await exigirAdmin(req, env); const id = Number(p.id);
-  const tem = await env.DB.prepare(['capsulas', 'tentativas', 'musicas', 'mensagens', 'fotos'].map((t) => `(SELECT count(*) FROM ${t} WHERE convidado_id=?1)`).join(' + ').replace(/^/, 'SELECT ') + ' n').bind(id).first();
-  if (tem.n) throw new Erro(409, 'Este convidado já participou (cápsula, quiz, músicas, mensagens ou fotos). Gere um link novo em vez de excluir.');
-  await env.DB.batch([env.DB.prepare('DELETE FROM pratos WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM convidados WHERE id=?').bind(id)]);
+  const tem = await env.DB.prepare(['capsulas', 'tentativas', 'musicas', 'fotos'].map((t) => `(SELECT count(*) FROM ${t} WHERE convidado_id=?1)`).join(' + ').replace(/^/, 'SELECT ') + ' n').bind(id).first();
+  if (tem.n) throw new Erro(409, 'Este convidado já participou (cápsula, quiz, músicas ou fotos). Gere um link novo em vez de excluir.');
+  await env.DB.batch([env.DB.prepare('DELETE FROM pratos WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM convidados WHERE id=?').bind(id)]);
   await mudou(env); return json({ ok: true });
 });
 rota('GET', '/api/admin/perguntas', async (req, env) => { await exigirAdmin(req, env); const { results } = await env.DB.prepare('SELECT * FROM perguntas ORDER BY ordem, id').all(); return json(results.map((q) => ({ ...q, opcoes: JSON.parse(q.opcoes), demo: !!q.demo }))); });
@@ -595,22 +581,20 @@ rota('DELETE', '/api/admin/perguntas/:id', async (req, env, p) => { await exigir
 rota('POST', '/api/admin/quiz/zerar', async (req, env) => { await exigirAdmin(req, env); await env.DB.prepare('DELETE FROM tentativas').run(); await mudou(env); return json({ ok: true }); });
 rota('GET', '/api/admin/moderacao', async (req, env) => {
   await exigirAdmin(req, env);
-  const m = await env.DB.prepare("SELECT id, autor, tipo, texto, publica, oculta, criado_em, CASE WHEN foto IS NULL THEN NULL ELSE '/api/img/' || replace(foto, '/', '%2F') END foto FROM mensagens ORDER BY id DESC").all();
   const f = await env.DB.prepare("SELECT f.id, f.legenda, f.oculta, c.nome autor, '/api/img/' || replace(f.chave, '/', '%2F') url FROM fotos f JOIN convidados c ON c.id=f.convidado_id ORDER BY f.id DESC").all();
   const mu = await env.DB.prepare('SELECT m.id, m.titulo, m.artista, m.link, m.aprovada, m.oculta, c.nome autor, (SELECT count(*) FROM votos_musica v WHERE v.musica_id=m.id) votos FROM musicas m JOIN convidados c ON c.id=m.convidado_id ORDER BY votos DESC').all();
   const pr = await env.DB.prepare('SELECT id, categoria, nome, quem, quantidade, alergenicos FROM pratos ORDER BY categoria').all();
-  return json({ mensagens: m.results, fotos: f.results, musicas: mu.results, pratos: pr.results });
+  return json({ fotos: f.results, musicas: mu.results, pratos: pr.results });
 });
 rota('POST', '/api/admin/moderar', async (req, env) => {
   await exigirAdmin(req, env); const { tipo, id, campo, valor } = await req.json();
-  const permitido = { mensagens: ['oculta'], fotos: ['oculta'], musicas: ['oculta', 'aprovada'] };
+  const permitido = { fotos: ['oculta'], musicas: ['oculta', 'aprovada'] };
   if (!permitido[tipo]?.includes(campo)) throw new Erro(400, 'Ação inválida.');
   await env.DB.prepare(`UPDATE ${tipo} SET ${campo}=? WHERE id=?`).bind(valor ? 1 : 0, Number(id)).run(); await mudou(env); return json({ ok: true });
 });
 const EXPORTS = {
   convidados: "SELECT nome, CASE status WHEN 'sim' THEN 'Confirmado' WHEN 'talvez' THEN 'Ainda não sei' WHEN 'nao' THEN 'Não vai' ELSE 'Sem resposta' END status, acompanhante, restricoes, observacoes, respondido_em FROM convidados WHERE papel='convidado' ORDER BY nome",
   pratos: 'SELECT categoria, nome, quem, quantidade, alergenicos, descricao FROM pratos ORDER BY categoria',
-  mensagens: "SELECT autor, tipo, CASE publica WHEN 1 THEN 'Pública' ELSE 'Privada' END visibilidade, texto, criado_em FROM mensagens ORDER BY id",
   musicas: 'SELECT m.titulo, m.artista, m.link, (SELECT count(*) FROM votos_musica v WHERE v.musica_id=m.id) votos, m.aprovada FROM musicas m ORDER BY votos DESC',
   quiz: 'SELECT c.nome, t.pontos, round((t.fim_ms - t.inicio_ms) / 1000.0, 1) segundos FROM tentativas t JOIN convidados c ON c.id=t.convidado_id WHERE t.fim_ms IS NOT NULL ORDER BY t.pontos DESC, segundos',
   fotos: "SELECT f.id, c.nome autor, f.legenda, f.chave, f.criado_em FROM fotos f JOIN convidados c ON c.id=f.convidado_id ORDER BY f.id",
@@ -626,7 +610,7 @@ rota('GET', '/api/admin/foto-original/:id', async (req, env, p) => {
   return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'image/jpeg', 'Content-Disposition': `attachment; filename="foto-${p.id}.jpg"` } });
 });
 async function backup(env) {
-  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
+  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'envios', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
   const dados = { gerado_em: new Date().toISOString(), versao: 1 };
   for (const t of tabelas) dados[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
   return dados; // as cápsulas saem cifradas: o backup não revela o conteúdo

@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS fotos (
 CREATE TABLE IF NOT EXISTS curtidas_foto (foto_id INTEGER NOT NULL, convidado_id INTEGER NOT NULL, PRIMARY KEY (foto_id, convidado_id));
 CREATE TABLE IF NOT EXISTS enquetes_votos (enquete TEXT NOT NULL, convidado_id INTEGER NOT NULL, opcao TEXT NOT NULL, PRIMARY KEY (enquete, convidado_id));
 CREATE TABLE IF NOT EXISTS brindes (id INTEGER PRIMARY KEY AUTOINCREMENT, autor TEXT NOT NULL, criado_em TEXT NOT NULL DEFAULT (datetime('now')));
+-- Controle do aniversariante: quando o convite individual foi enviado a cada pessoa (só o painel enxerga).
+CREATE TABLE IF NOT EXISTS envios (convidado_id INTEGER PRIMARY KEY, enviado_em TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS limites (chave TEXT PRIMARY KEY, n INTEGER NOT NULL, janela INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mudancas (id INTEGER PRIMARY KEY CHECK (id = 1), versao INTEGER NOT NULL);
 INSERT OR IGNORE INTO mudancas (id, versao) VALUES (1, 1);
