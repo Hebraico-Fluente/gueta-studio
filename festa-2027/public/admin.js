@@ -62,41 +62,51 @@ function modelos() {
 const mensagemPadrao = () => modelos().convite;
 const montarMensagem = (modelo, nome, link) => modelo.replaceAll('{nome}', nome.split(' ')[0]).replaceAll('{link}', link);
 
+const quandoEnviou = (t) => new Date(t.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+let filtroConvites = 'todos';
 function convidados(el) {
-  const l = R.convidados, gente = l.filter((g) => g.papel === 'convidado'), locais = lerConvites();
+  const l = R.convidados, gente = l.filter((g) => g.papel === 'convidado');
   const modelo = localStorage.getItem(GUARDA_MSG) || mensagemPadrao();
-  el.innerHTML = `<div class="vidro"><h3>Convidar pelo WhatsApp</h3>
-    <form id="novos" class="form"><label>Convidados: um por linha, com o telefone (com DDD) se quiser <textarea name="nomes" rows="5" placeholder="Ana Souza, 41 99999-0000&#10;Carlos Lima, 11 98888-1111" required></textarea></label>
-      <label class="check"><input type="checkbox" name="acompanhante_permitido"> Pode levar acompanhante</label>
-      <div class="botoes"><button class="btn ouro">Gerar convites</button><button class="btn" type="button" id="link-tv">Gerar link da TV</button></div></form>
-    <p class="aviso-privado">Os telefones ficam só neste aparelho. O site não guarda nenhum.</p><div id="saida-tv"></div></div>
-  <div class="vidro"><h3>Convites para enviar</h3>
-    <label>Modelo de mensagem <select id="modelo"><option value="convite">Convite</option><option value="resposta">Pedir a resposta de quem não respondeu</option><option value="lembrete">Lembrete da véspera</option></select></label>
-    <label>Mensagem (use {nome} e {link}) <textarea id="msg" rows="9">${esc(modelo)}</textarea></label>
-    <div class="botoes"><button class="btn mini" id="msg-padrao" type="button">Voltar ao texto padrão</button></div>
-    <div id="fila" class="fila"></div></div>
-  <div class="vidro tabela"><h3>Respostas</h3><table><thead><tr><th>Nome</th><th>Status</th><th>Acompanhante</th><th>Restrições</th><th>Observações</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<div class="vidro"><h3>Controle dos convites</h3><div id="contadores" class="numeros"></div>
+      <div class="filtros" id="filtros-convites" role="group" aria-label="Filtrar convidados"></div><div id="fila" class="fila"></div></div>
+    <details class="vidro" id="caixa-msg"><summary class="btn">Mensagem que vai com o convite</summary>
+      <label class="mt">Modelo <select id="modelo"><option value="convite">Convite</option><option value="resposta">Pedir a resposta de quem não respondeu</option><option value="lembrete">Lembrete da véspera</option></select></label>
+      <label>Mensagem (use {nome} e {link}) <textarea id="msg" rows="9">${esc(modelo)}</textarea></label>
+      <div class="botoes"><button class="btn mini" id="msg-padrao" type="button">Voltar ao texto padrão</button></div></details>
+    <div class="vidro"><h3>Adicionar convidados</h3>
+      <form id="novos" class="form"><label>Um por linha, com o telefone (com DDD) se quiser <textarea name="nomes" rows="5" placeholder="Ana Souza, 41 99999-0000&#10;Carlos Lima, 11 98888-1111" required></textarea></label>
+        <label class="check"><input type="checkbox" name="acompanhante_permitido"> Pode levar acompanhante</label>
+        <div class="botoes"><button class="btn ouro">Gerar convites</button><button class="btn" type="button" id="link-tv">Gerar link da TV</button></div></form>
+      <p class="aviso-privado">Os telefones ficam só neste aparelho. O site guarda apenas quem já recebeu o convite e quando.</p><div id="saida-tv"></div></div>
+    <div class="vidro tabela"><h3>Respostas</h3><table><thead><tr><th>Nome</th><th>Status</th><th>Acompanhante</th><th>Restrições</th><th>Observações</th><th></th></tr></thead><tbody>
     ${l.map((g) => `<tr><td>${esc(g.nome)}${g.papel === 'tv' ? ' <small>(TV)</small>' : ''}</td><td class="st-${g.status || ''}">${STATUS[g.status] || '-'}</td>
       <td>${g.acompanhante_permitido ? esc(g.acompanhante || 'permitido') : 'não'}</td><td>${esc(g.restricoes || '')}</td><td>${esc(g.observacoes || '')}</td>
       <td><button class="btn mini" data-acomp="${g.id}" data-v="${g.acompanhante_permitido ? 0 : 1}">${g.acompanhante_permitido ? 'Tirar +1' : 'Permitir +1'}</button> <button class="btn mini fantasma" data-x="${g.id}">Excluir</button></td></tr>`).join('')}
     </tbody></table></div>`;
 
   const msgEl = $('#msg');
+  const marcar = async (id, v) => { const r = await api(`/api/admin/convidados/${id}/enviado`, { method: 'POST', body: { enviado: v } }); const g = l.find((x) => x.id == id); if (g) g.enviado_em = r.enviado_em; };
+  const FILTROS = { todos: 'Todos', faltam: 'Falta enviar', enviados: 'Já enviados', naoresp: 'Enviados sem resposta' };
   const desenharFila = () => {
-    const modeloAtual = msgEl.value, base = lerConvites();
-    const ordem = [...gente].sort((a, b) => (base[a.id]?.enviado ? 1 : 0) - (base[b.id]?.enviado ? 1 : 0));
+    const base = lerConvites(), enviados = gente.filter((g) => g.enviado_em).length, confirmaram = gente.filter((g) => g.status === 'sim').length, semResp = gente.filter((g) => !g.status).length;
+    $('#contadores').innerHTML = [[`${enviados} de ${gente.length}`, 'convites enviados'], [gente.length - enviados, 'falta enviar'], [confirmaram, 'confirmaram'], [semResp, 'sem resposta']].map(([n, t]) => `<div class="vidro"><b>${n}</b><span>${t}</span></div>`).join('');
+    $('#filtros-convites').innerHTML = Object.entries(FILTROS).map(([k, v]) => `<button class="btn mini" data-f="${k}" aria-pressed="${filtroConvites === k}">${v}</button>`).join('');
+    $$('#filtros-convites button').forEach((b) => b.onclick = () => { filtroConvites = b.dataset.f; desenharFila(); });
+    const passa = (g) => filtroConvites === 'faltam' ? !g.enviado_em : filtroConvites === 'enviados' ? !!g.enviado_em : filtroConvites === 'naoresp' ? (g.enviado_em && !g.status) : true;
+    const ordem = gente.filter(passa).sort((a, b) => (a.enviado_em ? 1 : 0) - (b.enviado_em ? 1 : 0));
     $('#fila').innerHTML = ordem.length ? ordem.map((g) => { const e = base[g.id] || {};
-      const texto = e.link ? montarMensagem(modeloAtual, g.nome, e.link) : '';
-      const href = e.link ? `https://wa.me/${telefoneInternacional(e.tel)}?text=${encodeURIComponent(texto)}` : '';
-      return `<div class="fila-item ${e.enviado ? 'feito' : ''}"><div class="t"><b>${esc(g.nome)}</b>${e.tel ? ` <small>${esc(e.tel)}</small>` : ''}<br><small>${g.status ? STATUS[g.status] : 'sem resposta'}${e.enviado ? ' · convite enviado' : ''}</small></div>
-        ${e.link ? `<a class="btn mini ouro" href="${href}" target="_blank" rel="noopener" data-enviar="${g.id}">WhatsApp</a><button class="btn mini" data-copiar="${g.id}">Copiar</button><button class="btn mini fantasma" data-marcar="${g.id}">${e.enviado ? 'Desmarcar' : 'Marcar enviado'}</button>`
-          : `<button class="btn mini" data-gerar="${g.id}">Gerar link</button>`}
-        <button class="btn mini fantasma" data-tel="${g.id}">${e.tel ? 'Mudar telefone' : 'Telefone'}</button></div>`; }).join('') : '<p class="sub">Gere os convites acima e eles aparecem aqui.</p>';
-    $$('#fila [data-enviar]').forEach((a) => a.addEventListener('click', () => { const o = lerConvites(); o[a.dataset.enviar].enviado = true; salvarConvites(o); setTimeout(desenharFila, 400); }));
-    $$('#fila [data-copiar]').forEach((b) => b.onclick = () => { const e = lerConvites()[b.dataset.copiar], g = gente.find((x) => x.id == b.dataset.copiar); navigator.clipboard.writeText(montarMensagem(msgEl.value, g.nome, e.link)).then(() => toast('Mensagem copiada!')); });
-    $$('#fila [data-marcar]').forEach((b) => b.onclick = () => { const o = lerConvites(); o[b.dataset.marcar].enviado = !o[b.dataset.marcar].enviado; salvarConvites(o); desenharFila(); });
+      const href = e.link ? `https://wa.me/${telefoneInternacional(e.tel)}?text=${encodeURIComponent(montarMensagem(msgEl.value, g.nome, e.link))}` : '';
+      return `<div class="fila-item ${g.enviado_em ? 'feito' : ''}"><div class="t"><b>${esc(g.nome)}</b>${e.tel ? ` <small>${esc(e.tel)}</small>` : ''}<br>
+        <small class="${g.enviado_em ? 'ok-envio' : 'falta-envio'}">${g.enviado_em ? 'Enviado em ' + quandoEnviou(g.enviado_em) : 'Falta enviar'}</small> <small>· ${g.status ? STATUS[g.status] : 'sem resposta'}</small></div>
+        ${e.link ? `<a class="btn mini ouro" href="${href}" target="_blank" rel="noopener" data-enviar="${g.id}">WhatsApp</a><button class="btn mini" data-copiar="${g.id}">Copiar</button>` : `<button class="btn mini" data-gerar="${g.id}">Gerar link</button>`}
+        <button class="btn mini ${g.enviado_em ? 'fantasma' : ''}" data-marcar="${g.id}">${g.enviado_em ? 'Desmarcar enviado' : 'Marcar enviado'}</button>
+        <button class="btn mini fantasma" data-tel="${g.id}">${e.tel ? 'Mudar telefone' : 'Telefone'}</button></div>`; }).join('') : '<p class="sub">Ninguém neste filtro.</p>';
+    $$('#fila [data-enviar]').forEach((a) => a.addEventListener('click', () => { marcar(a.dataset.enviar, true).then(() => setTimeout(desenharFila, 300)).catch((er) => toast(er.message)); }));
+    $$('#fila [data-copiar]').forEach((b) => b.onclick = () => { const e = lerConvites()[b.dataset.copiar], g = gente.find((x) => x.id == b.dataset.copiar); navigator.clipboard.writeText(montarMensagem(msgEl.value, g.nome, e.link)).then(() => toast('Mensagem copiada! Depois de enviar, toque em Marcar enviado.')); });
+    $$('#fila [data-marcar]').forEach((b) => b.onclick = async () => { const g = gente.find((x) => x.id == b.dataset.marcar); try { await marcar(g.id, !g.enviado_em); desenharFila(); } catch (er) { toast(er.message); } });
     $$('#fila [data-tel]').forEach((b) => b.onclick = () => { const o = lerConvites(), g = gente.find((x) => x.id == b.dataset.tel); const t = prompt(`Telefone de ${g.nome} (com DDD):`, o[g.id]?.tel || ''); if (t === null) return; o[g.id] = { ...(o[g.id] || {}), tel: t.trim() }; salvarConvites(o); desenharFila(); });
-    $$('#fila [data-gerar]').forEach((b) => b.onclick = async () => { const g = gente.find((x) => x.id == b.dataset.gerar); const r = await api(`/api/admin/convidados/${g.id}/novo-link`, { method: 'POST' }); const o = lerConvites(); o[g.id] = { ...(o[g.id] || {}), link: r.link, enviado: false }; salvarConvites(o); desenharFila(); });
+    $$('#fila [data-gerar]').forEach((b) => b.onclick = async () => { const g = gente.find((x) => x.id == b.dataset.gerar); if (g.enviado_em && !confirm('O link que já foi enviado deixa de funcionar. Gerar um novo?')) return;
+      const r = await api(`/api/admin/convidados/${g.id}/novo-link`, { method: 'POST' }); const o = lerConvites(); o[g.id] = { ...(o[g.id] || {}), link: r.link }; salvarConvites(o); g.enviado_em = null; desenharFila(); });
   };
   msgEl.oninput = () => { localStorage.setItem(GUARDA_MSG, msgEl.value); desenharFila(); };
   $('#msg-padrao').onclick = () => { localStorage.removeItem(GUARDA_MSG); $('#modelo').value = 'convite'; msgEl.value = mensagemPadrao(); desenharFila(); };
@@ -107,7 +117,7 @@ function convidados(el) {
     const linhas = f.nomes.value.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const [nome, ...resto] = x.split(/[,;\t]/); return { nome: nome.trim(), tel: resto.join(' ').trim() }; }).filter((x) => x.nome);
     if (!linhas.length) return;
     const r = await api('/api/admin/convidados', { method: 'POST', body: { nomes: linhas.map((x) => x.nome), acompanhante_permitido: f.acompanhante_permitido.checked } });
-    const o = lerConvites(); r.criados.forEach((c, i) => { o[c.id] = { link: c.link, tel: linhas[i]?.tel || '', enviado: false }; }); salvarConvites(o);
+    const o = lerConvites(); r.criados.forEach((c, i) => { o[c.id] = { link: c.link, tel: linhas[i]?.tel || '' }; }); salvarConvites(o);
     toast(`${r.criados.length} convites gerados.`); abrir('convidados'); };
   $('#link-tv').onclick = async () => { const r = (await api('/api/admin/convidados', { method: 'POST', body: { nome: 'Tela da festa', papel: 'tv' } })).criados[0];
     $('#saida-tv').innerHTML = `<p class="rot mt">Link da TV (copie agora, ele não aparece de novo)</p><div class="links">${esc(r.link)}</div><button class="btn mini mt" id="copiar-tv">Copiar</button>`;

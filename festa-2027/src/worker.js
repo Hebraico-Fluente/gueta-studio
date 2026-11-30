@@ -490,7 +490,7 @@ rota('POST', '/api/admin/sair', async () => json({ ok: true }, 200, { 'Set-Cooki
 rota('GET', '/api/admin/resumo', async (req, env) => {
   await exigirAdmin(req, env); const c = await config(env);
   const q = (s) => env.DB.prepare(s).first();
-  const { results: convidados } = await env.DB.prepare('SELECT id, nome, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em FROM convidados ORDER BY nome').all();
+  const { results: convidados } = await env.DB.prepare('SELECT id, nome, papel, acompanhante_permitido, status, acompanhante, restricoes, observacoes, mural_ok, respondido_em, (SELECT enviado_em FROM envios WHERE convidado_id = convidados.id) enviado_em FROM convidados ORDER BY nome').all();
   const { results: pratos } = await env.DB.prepare('SELECT categoria, count(*) n FROM pratos GROUP BY categoria').all();
   return json({
     config: c, fase: fase(c), convidados,
@@ -549,13 +549,22 @@ rota('POST', '/api/admin/convidados/:id/novo-link', async (req, env, p) => {
   await exigirAdmin(req, env); const t = aleatorio();
   const g = await env.DB.prepare('UPDATE convidados SET token_hash=? WHERE id=? RETURNING papel').bind(await sha256(t), Number(p.id)).first();
   if (!g) throw new Erro(404, 'Convidado não encontrado.');
+  await env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(Number(p.id)).run(); // o link antigo deixou de valer: falta reenviar
   return json({ link: new URL(req.url).origin + (g.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
+});
+rota('POST', '/api/admin/convidados/:id/enviado', async (req, env, p) => {
+  await exigirAdmin(req, env); const { enviado } = await req.json(); const id = Number(p.id);
+  if (!(await env.DB.prepare('SELECT 1 FROM convidados WHERE id=?').bind(id).first())) throw new Erro(404, 'Convidado não encontrado.');
+  if (enviado) await env.DB.prepare("INSERT INTO envios (convidado_id) VALUES (?) ON CONFLICT(convidado_id) DO UPDATE SET enviado_em = datetime('now')").bind(id).run();
+  else await env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(id).run();
+  const r = await env.DB.prepare('SELECT enviado_em FROM envios WHERE convidado_id=?').bind(id).first();
+  return json({ ok: true, enviado_em: r?.enviado_em || null });
 });
 rota('DELETE', '/api/admin/convidados/:id', async (req, env, p) => {
   await exigirAdmin(req, env); const id = Number(p.id);
   const tem = await env.DB.prepare(['capsulas', 'tentativas', 'musicas', 'fotos'].map((t) => `(SELECT count(*) FROM ${t} WHERE convidado_id=?1)`).join(' + ').replace(/^/, 'SELECT ') + ' n').bind(id).first();
   if (tem.n) throw new Erro(409, 'Este convidado já participou (cápsula, quiz, músicas ou fotos). Gere um link novo em vez de excluir.');
-  await env.DB.batch([env.DB.prepare('DELETE FROM pratos WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM convidados WHERE id=?').bind(id)]);
+  await env.DB.batch([env.DB.prepare('DELETE FROM pratos WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM envios WHERE convidado_id=?').bind(id), env.DB.prepare('DELETE FROM convidados WHERE id=?').bind(id)]);
   await mudou(env); return json({ ok: true });
 });
 rota('GET', '/api/admin/perguntas', async (req, env) => { await exigirAdmin(req, env); const { results } = await env.DB.prepare('SELECT * FROM perguntas ORDER BY ordem, id').all(); return json(results.map((q) => ({ ...q, opcoes: JSON.parse(q.opcoes), demo: !!q.demo }))); });
@@ -601,7 +610,7 @@ rota('GET', '/api/admin/foto-original/:id', async (req, env, p) => {
   return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'image/jpeg', 'Content-Disposition': `attachment; filename="foto-${p.id}.jpg"` } });
 });
 async function backup(env) {
-  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
+  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'envios', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
   const dados = { gerado_em: new Date().toISOString(), versao: 1 };
   for (const t of tabelas) dados[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
   return dados; // as cápsulas saem cifradas: o backup não revela o conteúdo

@@ -26,6 +26,20 @@ await bia('POST', '/api/entrar', { token: tok(cr.j.criados[1].link) });
 ok((await anon('POST', '/api/entrar', { token: 'falso' })).s === 404, 'token falso recusado');
 ok((await anon('GET', '/api/estado')).j.endereco === undefined, 'visitante sem convite não vê o endereço');
 ok((await anon('GET', '/api/pratos')).s === 401, 'visitante não lê o jantar');
+// Controle de envio dos convites (só o painel)
+const idA = cr.j.criados[0].id;
+ok((await ana('POST', `/api/admin/convidados/${idA}/enviado`, { enviado: true })).s === 401, 'convidado não mexe no controle de envios');
+const m1 = await adm('POST', `/api/admin/convidados/${idA}/enviado`, { enviado: true });
+ok(m1.s === 200 && m1.j.enviado_em, 'painel marca o convite como enviado, com data e hora');
+ok((await adm('GET', '/api/admin/resumo')).j.convidados.find((g) => g.id === idA).enviado_em, 'o resumo mostra quem já recebeu');
+ok((await anon('GET', '/api/estado')).j.convidado === null && !JSON.stringify((await ana('GET', '/api/estado')).j).includes('enviado_em'), 'o convidado não enxerga o controle de envios');
+await adm('POST', `/api/admin/convidados/${idA}/enviado`, { enviado: false });
+ok(!(await adm('GET', '/api/admin/resumo')).j.convidados.find((g) => g.id === idA).enviado_em, 'desmarcar tira o envio');
+await adm('POST', `/api/admin/convidados/${idA}/enviado`, { enviado: true });
+const nl = await adm('POST', `/api/admin/convidados/${idA}/novo-link`);
+ok(nl.s === 200 && !(await adm('GET', '/api/admin/resumo')).j.convidados.find((g) => g.id === idA).enviado_em, 'gerar link novo zera o envio (o antigo deixou de valer)');
+// o link antigo da Ana deixou de valer; entra pelo novo
+await ana('POST', '/api/sair'); ok((await ana('POST', '/api/entrar', { token: tok(nl.j.link) })).s === 200, 'link novo funciona');
 // Acesso aberto (padrão): entra direto, sem link
 const livre = cliente();
 ok((await livre('POST', '/api/entrar', { auto: true })).s === 200, 'acesso aberto cria convidado na primeira visita');

@@ -17,3 +17,6 @@ th { color: var(--suave); font-weight: 500; font-size: .75rem; text-transform: u
 .fila-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--borda); }
 .fila-item .t { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .fila-item.feito { opacity: .6; }
+
+.ok-envio { color: #7fdca0; } .falta-envio { color: #ffd38a; }
+.fila-item.feito { opacity: 1; } .fila-item.feito b { opacity: .85; }
