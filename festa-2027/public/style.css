@@ -438,3 +438,10 @@ body, .relogio b, .ano, .destaque { font-variant-numeric: lining-nums; font-feat
 .feedback { margin: 18px 0 12px; font-size: 1.05rem; } .feedback.ok { color: #9be8b8; } .feedback.erro { color: #ffb4a6; }
 
 #info-praticas:empty + .rot.mt { margin-top: 0; }
+
+.faltando { align-items: center; }
+.faltando .opcao { font-weight: 500; }
+.faltando .opcao.falta { border-style: dashed; border-color: var(--ouro); color: var(--ouro2); }
+.faltando .opcao.tem { border-style: solid; }
+.faltando .opcao small { color: var(--suave); margin-left: 4px; }
+.faltando span.rot { border: 0; padding: 0; color: var(--suave); font-size: .9rem; }
