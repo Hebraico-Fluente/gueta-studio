@@ -65,7 +65,7 @@ async function sondar() {
 function carregarTudo() {
   const r = E.recursos;
   if (r.rsvp) carregarConfirmados(); if (r.jantar) carregarPratos(); if (r.quiz) carregarQuiz(); if (r.playlist) carregarMusicas();
-  if (r.mural) carregarMensagens(); if (r.capsula) carregarCapsula(); if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
+  if (r.capsula) carregarCapsula(); if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
 }
 
 // ───── geral e fases
@@ -83,9 +83,9 @@ function pintarGeral() {
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
   $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
-  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'mural', 'quiz', 'capsula', 'fotos', 'diversao']
-    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'mural', 'playlist', 'local', 'diversao', 'jantar']
-    : ['depois', 'fotos', 'quiz', 'mural', 'capsula', 'playlist', 'diversao'];
+  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'quiz', 'capsula', 'fotos', 'diversao']
+    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'playlist', 'local', 'diversao', 'jantar']
+    : ['depois', 'fotos', 'quiz', 'capsula', 'playlist', 'diversao'];
   const app = $('#app'); ordem.forEach((id) => app.insertBefore($('#' + id), $('.rodape')));
   if (f === 'depois') $('#local').hidden = true;
   pintarLocal(); pintarContadores();
@@ -147,12 +147,6 @@ function ligarFormularios() {
   const fm = $('#form-musica');
   fm.onsubmit = (e) => { e.preventDefault(); enviar(fm, async () => { await api('/api/musicas', { method: 'POST', body: { titulo: fm.titulo.value, artista: fm.artista.value, link: fm.link.value } }); fm.reset(); msgForm(fm, 'Sugestão enviada!'); carregarMusicas(); }); };
 
-  // mensagem
-  const fg = $('#form-mensagem'); fg.autor.value = g.nome === 'Convidado' ? '' : (g.nome || '');
-  fg.onsubmit = (e) => { e.preventDefault(); enviar(fg, async () => {
-    await api('/api/mensagens', { method: 'POST', body: { tipo: fg.tipo.value, texto: fg.texto.value, autor: fg.autor.value, cor: fg.cor.value, publica: fg.publica.value === '1', foto: await reduzir(fg.foto.files[0], 1200) } });
-    const pub = fg.publica.value === '1'; fg.texto.value = ''; fg.foto.value = ''; msgForm(fg, pub ? 'Mensagem publicada no mural!' : 'Mensagem enviada só para o aniversariante.');
-    confete($('#confete'), 1500); carregarMensagens(); }); };
 
   $('#sair').onclick = async () => { if (confirm('Sair deste aparelho? Você vai precisar do seu link para voltar.')) { await api('/api/sair', { method: 'POST' }); location.href = '/'; } };
   $('#mais-abas').onclick = () => { $('#menu-mais').hidden = !$('#menu-mais').hidden; };
@@ -251,22 +245,6 @@ async function carregarMusicas() {
     ${s.meu ? `<button class="btn mini fantasma" data-x="${s.id}" aria-label="Excluir">✕</button>` : ''}</li>`).join('') : '<li class="vazio">Nenhuma sugestão ainda. Qual música não pode faltar?</li>';
   $$('#lista-musicas [data-v]').forEach((b) => b.onclick = async () => { await api(`/api/musicas/${b.dataset.v}/voto`, { method: 'POST' }); carregarMusicas(); });
   $$('#lista-musicas [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua sugestão?')) { await api('/api/musicas/' + b.dataset.x, { method: 'DELETE' }); carregarMusicas(); } });
-}
-
-const IC = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const ROT_REACAO = { amei: IC('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>') + 'Amei', rindo: IC('<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4M9 9.5v.1M15 9.5v.1"/>') + 'Rindo', brinde: IC('<path d="M8 3h8l-.6 6a3.4 3.4 0 0 1-6.8 0zM12 12.4V20M8.5 20h7"/>') + 'Brinde', emocionei: IC('<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>') + 'Emocionei' };
-// ───── mural
-async function carregarMensagens() {
-  const l = await api('/api/mensagens');
-  $('#lista-mensagens').innerHTML = l.length ? l.map((m) => `<article class="cartao ${m.cor}">
-    ${m.meu ? `<button class="excluir" data-x="${m.id}" aria-label="Excluir mensagem">✕</button>` : ''}
-    ${!m.publica ? '<span class="privada"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>privada, só o aniversariante lê</span>' : ''}
-    ${m.foto ? `<img src="${m.foto}" alt="Foto enviada por ${esc(m.autor)}" loading="lazy">` : ''}
-    <p>${esc(m.texto)}</p><span class="assina">${esc(m.autor)}</span>
-    ${m.publica ? `<div class="reacoes">${m.reacoes.map((r) => `<button data-m="${m.id}" data-e="${r.emoji}" aria-pressed="${r.minha}">${ROT_REACAO[r.emoji]}${r.n ? ` <b>${r.n}</b>` : ''}</button>`).join('')}</div>` : ''}
-  </article>`).join('') : '';
-  $$('#lista-mensagens [data-m]').forEach((b) => b.onclick = async () => { await api(`/api/mensagens/${b.dataset.m}/reacao`, { method: 'POST', body: { emoji: b.dataset.e } }); carregarMensagens(); });
-  $$('#lista-mensagens [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua mensagem?')) { await api('/api/mensagens/' + b.dataset.x, { method: 'DELETE' }); carregarMensagens(); } });
 }
 
 // ───── cápsula

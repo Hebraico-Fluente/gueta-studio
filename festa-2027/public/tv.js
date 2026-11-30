@@ -10,15 +10,15 @@ async function entrar() {
 }
 async function carregar() {
   dados = await api('/api/tv'); defasagem = dados.agora - Date.now();
-  fila = [...dados.fotos.map((f) => ({ f })), ...dados.mensagens.map((m) => ({ m }))].sort(() => Math.random() - .5);
+  fila = dados.fotos.map((f) => ({ f })).sort(() => Math.random() - .5);
   if (dados.ranking) { $('#tv-ranking').hidden = false; $('#tv-ranking').innerHTML = `<h3>Ranking do quiz</h3><ol class="ranking">${dados.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts</span></li>`).join('')}</ol>`; }
   else $('#tv-ranking').hidden = true;
 }
 function girar() {
-  const el = $('#tv-rotativo'); if (!fila.length) { el.innerHTML = `<p>Mande sua mensagem e suas fotos pelo site!<small>${esc(dados.aniversariante)} agradece ✦</small></p>`; return; }
+  const el = $('#tv-rotativo'); if (!fila.length) { el.innerHTML = `<p>Mande suas fotos pelo site!<small>${esc(dados.aniversariante)} agradece ✦</small></p>`; return; }
   el.classList.add('sai');
   setTimeout(() => { const x = fila[i++ % fila.length];
-    el.innerHTML = x.f ? `<div><img src="${x.f.url}" alt="">${x.f.legenda ? `<small>${esc(x.f.legenda)}</small>` : ''}</div>` : `<p>“${esc(x.m.texto.slice(0, 280))}”<small>${esc(x.m.autor)}</small></p>`;
+    el.innerHTML = `<div><img src="${x.f.url}" alt="">${x.f.legenda ? `<small>${esc(x.f.legenda)}</small>` : ''}</div>`;
     el.classList.remove('sai'); }, 600);
 }
 function viradaAgora() {

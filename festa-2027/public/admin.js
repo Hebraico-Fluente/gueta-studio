@@ -5,7 +5,7 @@ const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.
 const ABAS = { resumo: 'Resumo', convidados: 'Convidados', evento: 'Evento e textos', jantar: 'Jantar', quiz: 'Quiz', moderacao: 'Moderação', dados: 'Exportar e backup' };
 const CATS = { entradas: 'Entradas', principais: 'Pratos principais', acompanhamentos: 'Acompanhamentos', vegetarianos: 'Vegetarianos e veganos', sobremesas: 'Sobremesas', bebidas: 'Bebidas', outros: 'Outros' };
 const STATUS = { sim: 'Confirmado', talvez: 'Ainda não sei', nao: 'Não vai' };
-const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', mural: 'Mural de mensagens', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', easter: 'Easter eggs' };
+const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', easter: 'Easter eggs' };
 let R = null;
 
 async function iniciar() {
@@ -34,7 +34,7 @@ function resumo(el) {
   el.innerHTML = `<div class="vidro"><p class="rot">Fase atual</p><p class="destaque">${{ antes: 'Antes da festa', durante: 'Durante a festa', depois: 'Depois da festa' }[R.fase]} ${c.fase_manual ? '(definida à mão)' : '(automática)'}</p>
     <div class="botoes">${['', 'antes', 'durante', 'depois'].map((f) => `<button class="btn mini" data-f="${f}" aria-pressed="${c.fase_manual === f}">${f || 'Automática'}</button>`).join('')}</div></div>
     <div class="numeros">${[[s.sim + s.acompanhantes, 'pessoas confirmadas (com acompanhantes)'], [s.sim, 'convidados confirmados'], [s.talvez, 'ainda não sabem'], [s.nao, 'não vão'], [s.sem_resposta, 'sem resposta'],
-      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.mensagens, 'mensagens'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], ]
+      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], ]
       .map(([n, t]) => `<div class="vidro"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
     <div class="vidro mt"><p class="rot">O que falta no jantar</p><p>${Object.entries(s.pratos).filter(([k, n]) => !n && k !== 'outros').map(([k]) => CATS[k]).join(', ') || 'Nada: todas as categorias têm contribuição.'}</p></div>`;
   $$('[data-f]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ fase_manual: b.dataset.f }); abrir('resumo'); });
@@ -54,7 +54,7 @@ function dadosDaFesta() {
 function modelos() {
   const f = dadosDaFesta();
   return {
-    convite: `Oi, {nome}! Vamos celebrar o aniversário do ${f.aniv} junto com a virada para 2027, e queremos muito você com a gente.\n\nDia ${f.quando}\n${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar, sugere músicas e deixa uma mensagem:\n{link}\n\nSe não puder vir, avise mesmo assim: ajuda muito na organização. Um abraço!`,
+    convite: `Oi, {nome}! Vamos celebrar o aniversário do ${f.aniv} junto com a virada para 2027, e queremos muito você com a gente.\n\nDia ${f.quando}\n${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar e sugere músicas:\n{link}\n\nSe não puder vir, avise mesmo assim: ajuda muito na organização. Um abraço!`,
     resposta: `Oi, {nome}! Ainda não vi a sua resposta para a virada de ${f.quando}. Pode confirmar (ou avisar que não vai dar) por aqui?\n{link}\n\nIsso ajuda a gente a organizar comida e espaço. Obrigado!`,
     lembrete: `Oi, {nome}! Amanhã é a festa! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe esperamos!`,
   };
@@ -168,16 +168,15 @@ async function quiz(el) {
 async function moderacao(el) {
   const m = await api('/api/admin/moderacao');
   const bt = (tipo, id, campo, v, rot) => `<button class="btn mini" data-t="${tipo}" data-id="${id}" data-c="${campo}" data-v="${v}">${rot}</button>`;
-  el.innerHTML = `<div class="vidro"><h3>Mensagens (${m.mensagens.length})</h3>${m.mensagens.map((x) => `<div class="mod-item ${x.oculta ? 'oculto' : ''}">${x.foto ? `<img src="${x.foto}" alt="">` : ''}<div class="t"><b>${esc(x.autor)}</b> ${x.publica ? '' : 'privada'}<br>${esc(x.texto)}</div>${bt('mensagens', x.id, 'oculta', x.oculta ? 0 : 1, x.oculta ? 'Mostrar' : 'Ocultar')}<button class="btn mini fantasma" data-del="/api/mensagens/${x.id}">Excluir</button></div>`).join('') || '<p>Nenhuma.</p>'}</div>
-    <div class="vidro"><h3>Fotos (${m.fotos.length})</h3>${m.fotos.map((x) => `<div class="mod-item ${x.oculta ? 'oculto' : ''}"><img src="${x.url}" alt=""><div class="t">${esc(x.legenda || '')}<br><small>${esc(x.autor)}</small></div><a class="btn mini" href="/api/admin/foto-original/${x.id}">Baixar</a>${bt('fotos', x.id, 'oculta', x.oculta ? 0 : 1, x.oculta ? 'Mostrar' : 'Ocultar')}<button class="btn mini fantasma" data-del="/api/fotos/${x.id}">Excluir</button></div>`).join('') || '<p>Nenhuma.</p>'}</div>
+  el.innerHTML = `<div class="vidro"><h3>Fotos (${m.fotos.length})</h3>${m.fotos.map((x) => `<div class="mod-item ${x.oculta ? 'oculto' : ''}"><img src="${x.url}" alt=""><div class="t">${esc(x.legenda || '')}<br><small>${esc(x.autor)}</small></div><a class="btn mini" href="/api/admin/foto-original/${x.id}">Baixar</a>${bt('fotos', x.id, 'oculta', x.oculta ? 0 : 1, x.oculta ? 'Mostrar' : 'Ocultar')}<button class="btn mini fantasma" data-del="/api/fotos/${x.id}">Excluir</button></div>`).join('') || '<p>Nenhuma.</p>'}</div>
     <div class="vidro"><h3>Músicas (${m.musicas.length})</h3><p class="sub">Marque como "na playlist" depois de adicionar no Spotify.</p>${m.musicas.map((x) => `<div class="mod-item ${x.oculta ? 'oculto' : ''}"><div class="t"><b>${esc(x.titulo)}</b> · ${esc(x.artista)} · ♥ ${x.votos}<br><small>${esc(x.autor)} ${x.link ? `· <a href="${esc(x.link)}" target="_blank" rel="noopener">Spotify</a>` : ''}</small></div>${bt('musicas', x.id, 'aprovada', x.aprovada ? 0 : 1, x.aprovada ? '✓ Na playlist' : 'Aprovar')}${bt('musicas', x.id, 'oculta', x.oculta ? 0 : 1, x.oculta ? 'Mostrar' : 'Ocultar')}</div>`).join('') || '<p>Nenhuma.</p>'}</div>`;
   $$('[data-t]', el).forEach((b) => b.onclick = async () => { await api('/api/admin/moderar', { method: 'POST', body: { tipo: b.dataset.t, id: b.dataset.id, campo: b.dataset.c, valor: b.dataset.v === '1' } }); abrir('moderacao'); });
   $$('[data-del]', el).forEach((b) => b.onclick = async () => { if (confirm('Excluir de vez?')) { await api(b.dataset.del, { method: 'DELETE' }); abrir('moderacao'); } });
 }
 
 function dados(el) {
-  el.innerHTML = `<div class="vidro"><h3>Exportar (CSV)</h3><div class="botoes">${['convidados', 'pratos', 'mensagens', 'musicas', 'quiz', 'fotos'].map((n) => `<a class="btn" href="/api/admin/exportar/${n}">${n}</a>`).join('')}</div>
-    <p class="sub mt">As mensagens exportadas incluem as privadas. As fotos saem como lista; baixe cada uma na Moderação ou a pasta inteira pelo R2.</p></div>
+  el.innerHTML = `<div class="vidro"><h3>Exportar (CSV)</h3><div class="botoes">${['convidados', 'pratos', 'musicas', 'quiz', 'fotos'].map((n) => `<a class="btn" href="/api/admin/exportar/${n}">${n}</a>`).join('')}</div>
+    <p class="sub mt">As fotos saem como lista; baixe cada uma na Moderação ou a pasta inteira pelo R2.</p></div>
     <div class="vidro"><h3>Backup</h3><p class="sub">Um backup automático vai para o R2 todo dia (guardado por 60 dias). Aqui você baixa um agora. As cápsulas saem cifradas.</p>
     <div class="botoes"><a class="btn ouro" href="/api/admin/backup">Baixar backup completo</a></div>
     <h3 class="mt">Restaurar</h3><p class="sub">Substitui TODOS os dados pelos do arquivo.</p><input type="file" id="arq" accept="application/json"> <button class="btn mt" id="restaurar">Restaurar</button></div>`;

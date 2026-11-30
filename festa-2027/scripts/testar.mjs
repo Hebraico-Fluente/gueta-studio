@@ -65,15 +65,6 @@ ok((await ana('POST', '/api/fotos', { foto: 'data:image/png;base64,' + Buffer.fr
 const fotos = (await bia('GET', '/api/fotos')).j; ok(fotos.length >= 1, 'Bia vê a foto de Ana (outro aparelho)');
 const img = await bia('GET', fotos[0].url); ok(img.s === 200, 'imagem servida a convidado');
 ok((await anon('GET', fotos[0].url)).s === 401, 'imagem recusada a visitante');
-// Mural
-await ana('POST', '/api/mensagens', { texto: 'Parabéns!', publica: true });
-await ana('POST', '/api/mensagens', { texto: 'Segredo só para você', publica: false });
-const msBia = (await bia('GET', '/api/mensagens')).j;
-ok(msBia.some((m) => m.texto === 'Parabéns!') && !msBia.some((m) => m.texto.startsWith('Segredo')), 'mensagem privada invisível para outros');
-ok((await ana('POST', '/api/mensagens', { texto: 'Parabéns!', publica: true })).s === 409, 'envio duplicado recusado');
-const pub = msBia.find((m) => m.texto === 'Parabéns!');
-await bia('POST', `/api/mensagens/${pub.id}/reacao`, { emoji: 'amei' });
-ok((await ana('GET', '/api/mensagens')).j.find((m) => m.id === pub.id).reacoes[0].n === 1, 'reação registrada');
 // Quiz
 await adm('POST', '/api/admin/quiz/zerar');
 ok((await ana('POST', '/api/quiz/iniciar')).s === 409, 'quiz fechado não começa');
@@ -132,7 +123,7 @@ ok(ics.s === 200 && ics.j.includes('DTSTART;TZID=America/Sao_Paulo:20261231T1900
 // Segurança geral
 ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'A' }, { Origin: 'https://malicioso.com' })).s === 403, 'escrita de outra origem recusada');
 ok((await ana('GET', '/api/admin/resumo')).s === 401, 'convidado não acessa o painel');
-ok((await ana('POST', '/api/admin/moderar', { tipo: 'mensagens', id: 1, campo: 'oculta', valor: true })).s === 401, 'convidado não modera');
+ok((await ana('POST', '/api/admin/moderar', { tipo: 'fotos', id: 1, campo: 'oculta', valor: true })).s === 401, 'convidado não modera');
 ok((await adm('POST', '/api/admin/moderar', { tipo: 'convidados', id: 1, campo: 'papel', valor: 1 })).s === 400, 'moderação só em campos permitidos');
 ok((await anon('GET', '/')).h.get('x-robots-tag')?.includes('noindex'), 'noindex no cabeçalho');
 const csv = await adm('GET', '/api/admin/exportar/convidados'); ok(csv.s === 200 && csv.j.includes('Ana Teste'), 'exporta CSV');
