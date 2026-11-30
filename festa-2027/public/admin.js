@@ -49,14 +49,14 @@ function telefoneInternacional(t) { const d = soDigitos(t); if (!d) return ''; r
 function dadosDaFesta() {
   const c = R.config, [dia, mes, hora, min] = [c.inicio.slice(8, 10), c.inicio.slice(5, 7), c.inicio.slice(11, 13), c.inicio.slice(14, 16)];
   const h = `${Number(hora)}${min === '00' ? 'h' : ':' + min}`;
-  return { aniv: c.aniversariante, hora: h, quando: `${dia}/${mes}, às ${h}`, onde: [c.local_nome, c.endereco].filter(Boolean).join(': ') };
+  return { aniv: c.aniversariante, hora: h, quando: `${dia}/${mes}, às ${h}`, onde: c.endereco };
 }
 function modelos() {
   const f = dadosDaFesta();
   return {
-    convite: `Oi, {nome}! Vamos celebrar o aniversário do ${f.aniv} junto com a virada para 2027, e queremos muito você com a gente.\n\nDia ${f.quando}\n${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar e sugere músicas:\n{link}\n\nSe não puder vir, avise mesmo assim: ajuda muito na organização. Um abraço!`,
-    resposta: `Oi, {nome}! Ainda não vi a sua resposta para a virada de ${f.quando}. Pode confirmar (ou avisar que não vai dar) por aqui?\n{link}\n\nIsso ajuda a gente a organizar comida e espaço. Obrigado!`,
-    lembrete: `Oi, {nome}! Amanhã é a festa! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe esperamos!`,
+    convite: `Oi, {nome}! Vou comemorar o meu aniversário junto com a virada para 2027 e quero muito você lá.\n\nDia ${f.quando}\nEndereço: ${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar e sugere músicas:\n{link}\n\nSe não puder vir, me avise mesmo assim: ajuda muito na organização. Um abraço!`,
+    resposta: `Oi, {nome}! Ainda não vi a sua resposta para o meu aniversário e a virada, dia ${f.quando}. Pode confirmar (ou me avisar que não vai dar) por aqui?\n{link}\n\nIsso me ajuda a organizar comida e espaço. Obrigado!`,
+    lembrete: `Oi, {nome}! Amanhã é a festa! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe espero!`,
   };
 }
 const mensagemPadrao = () => modelos().convite;
