@@ -5,6 +5,7 @@ name: Publicar a festa 2027
 # Segredos deste repositório (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN  (já existe; precisa das permissões Workers, D1 e R2)
 #   FESTA_ADMIN_PASSWORD  senha do painel /admin.html
+#   FESTA_QUIZ            (opcional) perguntas e gabarito do quiz em JSON; ver festa-2027/scripts/carregar-quiz.mjs
 #   FESTA_CAPSULE_KEY     chave das cápsulas. GUARDE uma cópia: sem ela nenhuma cápsula abre em 2028
 #   CLOUDFLARE_ACCOUNT_ID (opcional) só se o token enxergar mais de uma conta
 on:
@@ -65,6 +66,17 @@ jobs:
           W=node_modules/.bin/wrangler
           $W d1 execute festa-2027 --remote --file=schema.sql
           $W d1 execute festa-2027 --remote --file=seed.sql
+
+      - name: Perguntas do quiz (segredo FESTA_QUIZ)
+        env:
+          QUIZ: ${{ secrets.FESTA_QUIZ }}
+        run: |
+          # O repositório é público: o gabarito só existe no segredo e nunca aparece no log.
+          if [ -z "$QUIZ" ]; then echo "Sem FESTA_QUIZ: as perguntas ficam como estão."; exit 0; fi
+          node scripts/carregar-quiz.mjs > /tmp/quiz.sql 2>/dev/null || { echo "::error::FESTA_QUIZ está mal formatado (precisa ser uma lista JSON de perguntas)."; exit 1; }
+          node_modules/.bin/wrangler d1 execute festa-2027 --remote --file=/tmp/quiz.sql >/dev/null 2>&1 || { rm -f /tmp/quiz.sql; echo "::error::Não foi possível carregar as perguntas do quiz."; exit 1; }
+          rm -f /tmp/quiz.sql
+          echo "Perguntas do quiz carregadas (sem sobrescrever o que foi editado no painel)."
 
       - name: Publicar
         run: node_modules/.bin/wrangler deploy | tee saida.txt
