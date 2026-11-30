@@ -111,7 +111,7 @@ function pintarLocal() {
   $('#cal-google').href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(titulo)}&dates=${utc(E.inicio)}/${utc(E.fim)}&ctz=America/Sao_Paulo&details=${encodeURIComponent(desc)}&location=${encodeURIComponent(onde)}`;
   $('#cal-outlook').href = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(titulo)}&startdt=${new Date(instante(E.inicio)).toISOString()}&enddt=${new Date(instante(E.fim)).toISOString()}&body=${encodeURIComponent(desc)}&location=${encodeURIComponent(onde)}`;
   $('#info-praticas').innerHTML = [['Como chegar', E.como_chegar], ['Estacionamento', E.estacionamento], ['Orientações', E.orientacoes]].filter(([, v]) => v)
-    .map(([r, v]) => `<p class="rot">${r}</p><p>${esc(v)}</p>`).join('') || '<p class="rot">Informações práticas</p><p>Os detalhes de como chegar serão publicados em breve.</p>';
+    .map(([r, v]) => `<p class="rot">${r}</p><p>${esc(v)}</p>`).join('') || '';
 }
 
 // ───── formulários
