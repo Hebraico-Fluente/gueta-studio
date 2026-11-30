@@ -49,13 +49,13 @@ await adm('PUT', '/api/admin/config', { acesso_aberto: '0' });
 ok((await cliente()('POST', '/api/entrar', { auto: true })).s === 403, 'modo só-com-link recusa entrada automática');
 await adm('PUT', '/api/admin/config', { acesso_aberto: '1' });
 // RSVP e alteração
-ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', mural_ok: true, restricoes: 'sem glúten' })).s === 200, 'Ana confirma');
-await ana('POST', '/api/rsvp', { status: 'talvez', nome: 'Ana Teste', mural_ok: true });
+ok((await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', restricoes: 'sem glúten' })).s === 200, 'Ana confirma');
+await ana('POST', '/api/rsvp', { status: 'talvez', nome: 'Ana Teste' });
 let e = await ana('GET', '/api/estado'); ok(e.j.convidado.status === 'talvez', 'Ana altera a resposta e persiste');
-await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio', mural_ok: true });
-await bia('POST', '/api/rsvp', { status: 'nao', nome: 'Bia Teste', mural_ok: true, observacoes: 'viagem' });
+await ana('POST', '/api/rsvp', { status: 'sim', nome: 'Ana Teste', acompanhante: 'Caio' });
+await bia('POST', '/api/rsvp', { status: 'nao', nome: 'Bia Teste', observacoes: 'viagem' });
 const conf = (await bia('GET', '/api/confirmados')).j;
-ok(conf.some((c) => c.nome === 'Ana Teste') && !conf.some((c) => c.nome === 'Bia Teste'), 'mural mostra só confirmados, recusa fica oculta');
+ok(conf.some((c) => c.nome === 'Ana Teste') && !conf.some((c) => c.nome === 'Bia Teste'), 'a lista mostra automaticamente quem confirmou; quem recusou fica oculto');
 ok(JSON.stringify(conf).indexOf('glúten') < 0, 'restrições não vazam no mural');
 ok((await bia('POST', '/api/rsvp', { status: 'xyz', nome: 'B' })).s === 400, 'status inválido recusado');
 // Jantar: dono edita, outro não
@@ -85,7 +85,10 @@ ok((await ana('POST', '/api/quiz/iniciar')).s === 409, 'quiz fechado não começ
 await adm('PUT', '/api/admin/config', { quiz_estado: 'aberto' });
 const semNome = cliente(); await semNome('POST', '/api/entrar', { auto: true });
 const rn = await semNome('POST', '/api/quiz/iniciar');
-ok(rn.s === 409 && /Confirme sua presença/.test(rn.j.erro), 'quiz aberto pede a confirmação com nome a quem entrou sem nome');
+ok(rn.s === 409 && /Digite o seu nome/.test(rn.j.erro), 'quiz aberto pede o nome a quem entrou sem nome');
+ok((await semNome('POST', '/api/quiz/iniciar', { nome: 'Convidado' })).s === 409, 'o nome genérico não vale');
+const rz = await semNome('POST', '/api/quiz/iniciar', { nome: 'Zeca Quiz' });
+ok(rz.s === 200 && (await semNome('GET', '/api/estado')).j.convidado.nome === 'Zeca Quiz', 'quem entra sem nome informa o nome no próprio quiz e começa a jogar, sem confirmar presença');
 const q = (await ana('GET', '/api/quiz')).j;
 ok(q.perguntas.length > 0 && q.perguntas.every((x) => x.certa === undefined), 'antes de responder, a resposta certa não vai ao navegador');
 ok((await ana('POST', '/api/quiz/responder', { id: q.perguntas[0].id, resposta: 0 })).s === 409, 'não responde sem começar o quiz');

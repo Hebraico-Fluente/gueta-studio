@@ -83,7 +83,7 @@ function pintarGeral() {
   // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
   $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
-  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'local', 'jantar', 'playlist', 'quiz', 'capsula', 'fotos', 'diversao']
+  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'quiz', 'local', 'jantar', 'playlist', 'capsula', 'fotos', 'diversao']
     : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'playlist', 'local', 'diversao', 'jantar']
     : ['depois', 'fotos', 'quiz', 'capsula', 'playlist', 'diversao'];
   const app = $('#app'); ordem.forEach((id) => app.insertBefore($('#' + id), $('.rodape')));
@@ -117,13 +117,13 @@ function pintarLocal() {
 // ───── formulários
 function ligarFormularios() {
   const fr = $('#form-rsvp'), g = E.convidado;
-  fr.nome.value = g.nome === 'Convidado' ? '' : (g.nome || ''); fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || ''; fr.mural_ok.checked = g.mural_ok;
+  fr.nome.value = g.nome === 'Convidado' ? '' : (g.nome || ''); fr.acompanhante.value = g.acompanhante || ''; fr.restricoes.value = g.restricoes || ''; fr.observacoes.value = g.observacoes || '';
   if (g.status) fr.querySelector(`[value=${g.status}]`).checked = true;
   const acomp = () => { $('#campo-acomp').hidden = !(g.acompanhante_permitido && fr.status.value === 'sim'); };
   fr.addEventListener('change', acomp); acomp();
   fr.onsubmit = (e) => { e.preventDefault(); if (!fr.status.value) return msgForm(fr, 'Escolha uma das três respostas.', true);
     enviar(fr, async () => {
-      await api('/api/rsvp', { method: 'POST', body: { status: fr.status.value, nome: fr.nome.value, acompanhante: fr.acompanhante.value, restricoes: fr.restricoes.value, observacoes: fr.observacoes.value, mural_ok: fr.mural_ok.checked } });
+      await api('/api/rsvp', { method: 'POST', body: { status: fr.status.value, nome: fr.nome.value, acompanhante: fr.acompanhante.value, restricoes: fr.restricoes.value, observacoes: fr.observacoes.value } });
       Object.assign(g, { status: fr.status.value, nome: fr.nome.value });
       msgForm(fr, { sim: 'Presença confirmada! Que alegria.', talvez: 'Anotado. Quando souber, é só voltar aqui.', nao: 'Obrigado por avisar. Vamos sentir sua falta.' }[fr.status.value]);
       if (fr.status.value === 'sim') { confete($('#confete')); ceuFx.explodir(); }
@@ -190,12 +190,12 @@ let quiz = null;
 const PONTOS = 10;
 async function carregarQuiz() {
   quiz = await api('/api/quiz'); const a = $('#quiz-area'); const t = quiz.tentativa;
-  if (E.convidado.nome === 'Convidado' && !t && quiz.estado === 'aberto') { a.innerHTML = '<p class="lead">O quiz está aberto!</p><p class="sub">Para jogar, confirme sua presença com o seu nome. É com ele que você aparece no ranking.</p><a class="btn ouro" href="#rsvp">Ir para a confirmação</a>'; carregarRanking(); return; }
   if (!t) {
     a.innerHTML = quiz.estado === 'fechado' ? `<p class="lead">O quiz ainda não começou.</p><p class="sub">Quando o aniversariante abrir, você responde uma pergunta por vez e vê na hora se acertou. No final, o ranking mostra quem conhece melhor o aniversariante. Prêmio: <b>${esc(quiz.brinde)}</b>.</p>`
       : quiz.estado === 'encerrado' ? '<p class="lead">O quiz foi encerrado.</p>'
-      : `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.total} perguntas, uma tentativa só. Você vê a resposta certa depois de cada uma, e o tempo desempata. Prêmio: <b>${esc(quiz.brinde)}</b>.</p><button class="btn ouro grande" id="comecar-quiz">Começar</button>`;
-    const c = $('#comecar-quiz'); if (c) c.onclick = async () => { c.disabled = true; try { await api('/api/quiz/iniciar', { method: 'POST' }); await carregarQuiz(); } catch (e) { toast(e.message); c.disabled = false; } };
+      : `<p class="lead">O quiz está aberto!</p><p class="sub">São ${quiz.total} perguntas, uma tentativa só. Você vê a resposta certa depois de cada uma, e o tempo desempata. Prêmio: <b>${esc(quiz.brinde)}</b>.</p>
+        <form id="form-quiz" class="form">${E.convidado.nome === 'Convidado' ? '<label>Seu nome (é como você aparece no ranking) <input name="nome" required maxlength="80" autocomplete="name"></label>' : ''}<div class="botoes"><button class="btn ouro grande">Começar</button></div><p class="msg-form" role="status"></p></form>`;
+    const fq = $('#form-quiz'); if (fq) fq.onsubmit = (e) => { e.preventDefault(); enviar(fq, async () => { const nome = fq.nome?.value.trim(); await api('/api/quiz/iniciar', { method: 'POST', body: nome ? { nome } : {} }); if (nome) { E.convidado.nome = nome; $('#ola').textContent = `Olá, ${nome.split(' ')[0]}`; } await carregarQuiz(); }); };
   } else if (t.terminada || quiz.estado !== 'aberto') resultadoDoQuiz();
   else { const prox = quiz.perguntas.findIndex((q) => !(q.id in t.respostas)); mostrarPergunta(prox < 0 ? 0 : prox); }
   carregarRanking();
@@ -230,7 +230,7 @@ async function carregarRanking() {
   const r = await api('/api/quiz/ranking').catch(() => ({ visivel: false })); const el = $('#quiz-ranking');
   el.hidden = !r.visivel; if (!r.visivel) return;
   el.innerHTML = `<h3>${r.vencedor_revelado ? 'Resultado final' : 'Quem conhece melhor o aniversariante'}</h3>${r.vencedor_revelado && r.ranking[0] ? `<p class="lead">Vencedor: <b>${esc(r.ranking[0].nome)}</b>!</p>` : ''}
-    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos / PONTOS} ${p.pontos / PONTOS === 1 ? 'acerto' : 'acertos'} · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('') || '<li class="vazio">Ninguém terminou ainda.</li>'}</ol>`;
+    <ol class="ranking">${r.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos / PONTOS} ${p.pontos / PONTOS === 1 ? 'acerto' : 'acertos'} · ${(p.tempo / 1000).toFixed(0)}s</span></li>`).join('')}</ol>${r.ranking.length ? '' : '<p class="vazio">Ninguém terminou ainda.</p>'}`;
   if (r.vencedor_revelado && !sessionStorage.getItem('viu-vencedor')) { sessionStorage.setItem('viu-vencedor', 1); confete($('#confete'), 3000); }
 }
 
