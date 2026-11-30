@@ -40,22 +40,80 @@ function resumo(el) {
   $$('[data-f]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ fase_manual: b.dataset.f }); abrir('resumo'); });
 }
 
+// Convites individuais: nomes e telefones ficam só neste aparelho (localStorage); o site guarda apenas o nome e um código do link.
+const GUARDA = 'festa-convites', GUARDA_MSG = 'festa-mensagem';
+const lerConvites = () => { try { return JSON.parse(localStorage.getItem(GUARDA) || '{}'); } catch { return {}; } };
+const salvarConvites = (o) => localStorage.setItem(GUARDA, JSON.stringify(o));
+const soDigitos = (t) => String(t || '').replace(/\D/g, '');
+function telefoneInternacional(t) { const d = soDigitos(t); if (!d) return ''; return d.length === 10 || d.length === 11 ? '55' + d : d; }
+function dadosDaFesta() {
+  const c = R.config, [dia, mes, hora, min] = [c.inicio.slice(8, 10), c.inicio.slice(5, 7), c.inicio.slice(11, 13), c.inicio.slice(14, 16)];
+  const h = `${Number(hora)}${min === '00' ? 'h' : ':' + min}`;
+  return { aniv: c.aniversariante, hora: h, quando: `${dia}/${mes}, às ${h}`, onde: [c.local_nome, c.endereco].filter(Boolean).join(': ') };
+}
+function modelos() {
+  const f = dadosDaFesta();
+  return {
+    convite: `Oi, {nome}! Vamos celebrar o aniversário do ${f.aniv} junto com a virada para 2027, e queremos muito você com a gente.\n\nDia ${f.quando}\n${f.onde}\n\nEste é o seu convite pessoal. Por ele você confirma presença, diz o que vai levar para o jantar, sugere músicas e deixa uma mensagem:\n{link}\n\nSe não puder vir, avise mesmo assim: ajuda muito na organização. Um abraço!`,
+    resposta: `Oi, {nome}! Ainda não vi a sua resposta para a virada de ${f.quando}. Pode confirmar (ou avisar que não vai dar) por aqui?\n{link}\n\nIsso ajuda a gente a organizar comida e espaço. Obrigado!`,
+    lembrete: `Oi, {nome}! Amanhã é a festa! Começa às ${f.hora}, aqui: ${f.onde}.\n\nSeu convite, com tudo o que você precisa:\n{link}\n\nTe esperamos!`,
+  };
+}
+const mensagemPadrao = () => modelos().convite;
+const montarMensagem = (modelo, nome, link) => modelo.replaceAll('{nome}', nome.split(' ')[0]).replaceAll('{link}', link);
+
 function convidados(el) {
-  const l = R.convidados;
-  el.innerHTML = `<div class="vidro"><h3>Criar convites</h3><form id="novos" class="form"><label>Nomes (um por linha) <textarea name="nomes" rows="4" required></textarea></label>
-    <label class="check"><input type="checkbox" name="acompanhante_permitido"> Pode levar acompanhante</label><div class="botoes"><button class="btn ouro">Gerar links individuais</button><button class="btn" type="button" id="link-tv">Gerar link da TV (modo festa)</button></div></form><div id="saida-links"></div></div>
-    <div class="vidro tabela"><table><thead><tr><th>Nome</th><th>Status</th><th>Acompanhante</th><th>Restrições</th><th>Observações</th><th></th></tr></thead><tbody>
+  const l = R.convidados, gente = l.filter((g) => g.papel === 'convidado'), locais = lerConvites();
+  const modelo = localStorage.getItem(GUARDA_MSG) || mensagemPadrao();
+  el.innerHTML = `<div class="vidro"><h3>Convidar pelo WhatsApp</h3>
+    <form id="novos" class="form"><label>Convidados: um por linha, com o telefone (com DDD) se quiser <textarea name="nomes" rows="5" placeholder="Ana Souza, 41 99999-0000&#10;Carlos Lima, 11 98888-1111" required></textarea></label>
+      <label class="check"><input type="checkbox" name="acompanhante_permitido"> Pode levar acompanhante</label>
+      <div class="botoes"><button class="btn ouro">Gerar convites</button><button class="btn" type="button" id="link-tv">Gerar link da TV</button></div></form>
+    <p class="aviso-privado">Os telefones ficam só neste aparelho. O site não guarda nenhum.</p><div id="saida-tv"></div></div>
+  <div class="vidro"><h3>Convites para enviar</h3>
+    <label>Modelo de mensagem <select id="modelo"><option value="convite">Convite</option><option value="resposta">Pedir a resposta de quem não respondeu</option><option value="lembrete">Lembrete da véspera</option></select></label>
+    <label>Mensagem (use {nome} e {link}) <textarea id="msg" rows="9">${esc(modelo)}</textarea></label>
+    <div class="botoes"><button class="btn mini" id="msg-padrao" type="button">Voltar ao texto padrão</button></div>
+    <div id="fila" class="fila"></div></div>
+  <div class="vidro tabela"><h3>Respostas</h3><table><thead><tr><th>Nome</th><th>Status</th><th>Acompanhante</th><th>Restrições</th><th>Observações</th><th></th></tr></thead><tbody>
     ${l.map((g) => `<tr><td>${esc(g.nome)}${g.papel === 'tv' ? ' <small>(TV)</small>' : ''}</td><td class="st-${g.status || ''}">${STATUS[g.status] || '-'}</td>
       <td>${g.acompanhante_permitido ? esc(g.acompanhante || 'permitido') : 'não'}</td><td>${esc(g.restricoes || '')}</td><td>${esc(g.observacoes || '')}</td>
-      <td><button class="btn mini" data-link="${g.id}">Novo link</button> <button class="btn mini" data-acomp="${g.id}" data-v="${g.acompanhante_permitido ? 0 : 1}">${g.acompanhante_permitido ? 'Tirar +1' : 'Permitir +1'}</button> <button class="btn mini fantasma" data-x="${g.id}">Excluir</button></td></tr>`).join('')}
+      <td><button class="btn mini" data-acomp="${g.id}" data-v="${g.acompanhante_permitido ? 0 : 1}">${g.acompanhante_permitido ? 'Tirar +1' : 'Permitir +1'}</button> <button class="btn mini fantasma" data-x="${g.id}">Excluir</button></td></tr>`).join('')}
     </tbody></table></div>`;
-  const mostrar = (cs) => { $('#saida-links').innerHTML = `<p class="rot mt">Links gerados (copie e envie a cada pessoa; não aparecem de novo)</p><div class="links">${cs.map((c) => `${esc(c.nome)}: ${esc(c.link)}`).join('\n')}</div><button class="btn mini mt" id="copiar">Copiar tudo</button>`;
-    $('#copiar').onclick = () => navigator.clipboard.writeText(cs.map((c) => `${c.nome}: ${c.link}`).join('\n')).then(() => toast('Copiado!')); };
-  $('#novos').onsubmit = async (e) => { e.preventDefault(); const f = e.target; const r = await api('/api/admin/convidados', { method: 'POST', body: { nomes: f.nomes.value.split('\n'), acompanhante_permitido: f.acompanhante_permitido.checked } }); mostrar(r.criados); f.reset(); };
-  $('#link-tv').onclick = async () => mostrar((await api('/api/admin/convidados', { method: 'POST', body: { nome: 'Tela da festa', papel: 'tv' } })).criados);
-  $$('[data-link]', el).forEach((b) => b.onclick = async () => { if (!confirm('O link antigo deixa de funcionar. Gerar um novo?')) return; const r = await api(`/api/admin/convidados/${b.dataset.link}/novo-link`, { method: 'POST' }); mostrar([{ nome: l.find((g) => g.id == b.dataset.link).nome, link: r.link }]); });
+
+  const msgEl = $('#msg');
+  const desenharFila = () => {
+    const modeloAtual = msgEl.value, base = lerConvites();
+    const ordem = [...gente].sort((a, b) => (base[a.id]?.enviado ? 1 : 0) - (base[b.id]?.enviado ? 1 : 0));
+    $('#fila').innerHTML = ordem.length ? ordem.map((g) => { const e = base[g.id] || {};
+      const texto = e.link ? montarMensagem(modeloAtual, g.nome, e.link) : '';
+      const href = e.link ? `https://wa.me/${telefoneInternacional(e.tel)}?text=${encodeURIComponent(texto)}` : '';
+      return `<div class="fila-item ${e.enviado ? 'feito' : ''}"><div class="t"><b>${esc(g.nome)}</b>${e.tel ? ` <small>${esc(e.tel)}</small>` : ''}<br><small>${g.status ? STATUS[g.status] : 'sem resposta'}${e.enviado ? ' · convite enviado' : ''}</small></div>
+        ${e.link ? `<a class="btn mini ouro" href="${href}" target="_blank" rel="noopener" data-enviar="${g.id}">WhatsApp</a><button class="btn mini" data-copiar="${g.id}">Copiar</button><button class="btn mini fantasma" data-marcar="${g.id}">${e.enviado ? 'Desmarcar' : 'Marcar enviado'}</button>`
+          : `<button class="btn mini" data-gerar="${g.id}">Gerar link</button>`}
+        <button class="btn mini fantasma" data-tel="${g.id}">${e.tel ? 'Mudar telefone' : 'Telefone'}</button></div>`; }).join('') : '<p class="sub">Gere os convites acima e eles aparecem aqui.</p>';
+    $$('#fila [data-enviar]').forEach((a) => a.addEventListener('click', () => { const o = lerConvites(); o[a.dataset.enviar].enviado = true; salvarConvites(o); setTimeout(desenharFila, 400); }));
+    $$('#fila [data-copiar]').forEach((b) => b.onclick = () => { const e = lerConvites()[b.dataset.copiar], g = gente.find((x) => x.id == b.dataset.copiar); navigator.clipboard.writeText(montarMensagem(msgEl.value, g.nome, e.link)).then(() => toast('Mensagem copiada!')); });
+    $$('#fila [data-marcar]').forEach((b) => b.onclick = () => { const o = lerConvites(); o[b.dataset.marcar].enviado = !o[b.dataset.marcar].enviado; salvarConvites(o); desenharFila(); });
+    $$('#fila [data-tel]').forEach((b) => b.onclick = () => { const o = lerConvites(), g = gente.find((x) => x.id == b.dataset.tel); const t = prompt(`Telefone de ${g.nome} (com DDD):`, o[g.id]?.tel || ''); if (t === null) return; o[g.id] = { ...(o[g.id] || {}), tel: t.trim() }; salvarConvites(o); desenharFila(); });
+    $$('#fila [data-gerar]').forEach((b) => b.onclick = async () => { const g = gente.find((x) => x.id == b.dataset.gerar); const r = await api(`/api/admin/convidados/${g.id}/novo-link`, { method: 'POST' }); const o = lerConvites(); o[g.id] = { ...(o[g.id] || {}), link: r.link, enviado: false }; salvarConvites(o); desenharFila(); });
+  };
+  msgEl.oninput = () => { localStorage.setItem(GUARDA_MSG, msgEl.value); desenharFila(); };
+  $('#msg-padrao').onclick = () => { localStorage.removeItem(GUARDA_MSG); $('#modelo').value = 'convite'; msgEl.value = mensagemPadrao(); desenharFila(); };
+  $('#modelo').onchange = (e) => { msgEl.value = modelos()[e.target.value]; localStorage.setItem(GUARDA_MSG, msgEl.value); desenharFila(); };
+  desenharFila();
+
+  $('#novos').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+    const linhas = f.nomes.value.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const [nome, ...resto] = x.split(/[,;\t]/); return { nome: nome.trim(), tel: resto.join(' ').trim() }; }).filter((x) => x.nome);
+    if (!linhas.length) return;
+    const r = await api('/api/admin/convidados', { method: 'POST', body: { nomes: linhas.map((x) => x.nome), acompanhante_permitido: f.acompanhante_permitido.checked } });
+    const o = lerConvites(); r.criados.forEach((c, i) => { o[c.id] = { link: c.link, tel: linhas[i]?.tel || '', enviado: false }; }); salvarConvites(o);
+    toast(`${r.criados.length} convites gerados.`); abrir('convidados'); };
+  $('#link-tv').onclick = async () => { const r = (await api('/api/admin/convidados', { method: 'POST', body: { nome: 'Tela da festa', papel: 'tv' } })).criados[0];
+    $('#saida-tv').innerHTML = `<p class="rot mt">Link da TV (copie agora, ele não aparece de novo)</p><div class="links">${esc(r.link)}</div><button class="btn mini mt" id="copiar-tv">Copiar</button>`;
+    $('#copiar-tv').onclick = () => navigator.clipboard.writeText(r.link).then(() => toast('Copiado!')); };
   $$('[data-acomp]', el).forEach((b) => b.onclick = async () => { const g = l.find((x) => x.id == b.dataset.acomp); await api('/api/admin/convidados/' + g.id, { method: 'PUT', body: { nome: g.nome, acompanhante_permitido: b.dataset.v === '1' } }); abrir('convidados'); });
-  $$('[data-x]', el).forEach((b) => b.onclick = async () => { if (!confirm('Excluir este convidado?')) return; try { await api('/api/admin/convidados/' + b.dataset.x, { method: 'DELETE' }); abrir('convidados'); } catch (e) { toast(e.message); } });
+  $$('[data-x]', el).forEach((b) => b.onclick = async () => { if (!confirm('Excluir este convidado?')) return; try { await api('/api/admin/convidados/' + b.dataset.x, { method: 'DELETE' }); const o = lerConvites(); delete o[b.dataset.x]; salvarConvites(o); abrir('convidados'); } catch (e) { toast(e.message); } });
 }
 
 function evento(el) {

@@ -572,9 +572,9 @@ rota('POST', '/api/admin/convidados', async (req, env) => {
   const nomes = Array.isArray(b.nomes) ? b.nomes : [b.nome]; const criados = [];
   for (const n of nomes.slice(0, 200)) {
     const nome = texto(n, 80); if (!nome) continue; const t = aleatorio();
-    await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido) VALUES (?,?,?,?)')
+    const r = await env.DB.prepare('INSERT INTO convidados (token_hash, nome, papel, acompanhante_permitido) VALUES (?,?,?,?)')
       .bind(await sha256(t), nome, b.papel === 'tv' ? 'tv' : 'convidado', b.acompanhante_permitido ? 1 : 0).run();
-    criados.push({ nome, link: (new URL(req.url).origin) + (b.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
+    criados.push({ id: r.meta.last_row_id, nome, link: (new URL(req.url).origin) + (b.papel === 'tv' ? '/tv.html?c=' : '/?c=') + t });
   }
   await mudou(env); return json({ criados });
 });

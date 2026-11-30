@@ -12,3 +12,8 @@ th { color: var(--suave); font-weight: 500; font-size: .75rem; text-transform: u
 .mod-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--borda); }
 .mod-item img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; } .mod-item .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .oculto { opacity: .45; }
+
+.fila { display: grid; gap: 8px; margin-top: 14px; }
+.fila-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.fila-item .t { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.fila-item.feito { opacity: .6; }

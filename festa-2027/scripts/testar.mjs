@@ -19,6 +19,7 @@ ok((await adm('POST', '/api/admin/entrar', { senha: SENHA })).s === 200, 'admin 
 await adm('PUT', '/api/admin/config', { fase_manual: '', quiz_estado: 'fechado', quiz_vencedor_revelado: '0', quiz_ranking_visivel: '0' });
 const cr = await adm('POST', '/api/admin/convidados', { nomes: ['Ana Teste', 'Bia Teste'], acompanhante_permitido: true });
 ok(cr.j.criados?.length === 2, 'cria dois convites');
+ok(cr.j.criados.every((c) => Number.isInteger(c.id) && /[?]c=/.test(c.link)), 'cada convite devolve o número do convidado e o link individual');
 const tok = (l) => new URL(l).searchParams.get('c');
 ok((await ana('POST', '/api/entrar', { token: tok(cr.j.criados[0].link) })).s === 200, 'Ana entra pelo link');
 await bia('POST', '/api/entrar', { token: tok(cr.j.criados[1].link) });
