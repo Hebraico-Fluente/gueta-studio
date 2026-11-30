@@ -249,8 +249,16 @@ async function carregarMusicas() {
 
 // ───── cápsula
 const PERGUNTAS_CAP = ['Qual é o seu maior sonho para 2027?', 'O que você deseja mudar na sua vida?', 'Qual experiência quer viver?', 'Que hábito deseja desenvolver?', 'O que gostaria de dizer ao seu eu do futuro?', 'Pelo que espera estar agradecido daqui a um ano?'];
-const cartaHtml = (c) => `<div class="carta-folha"><p><i>Carta de ${esc(c.nome)}, selada em ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}</i></p>${esc(c.carta)}${Object.entries(c.respostas || {}).filter(([, v]) => v).map(([k, v]) => `\n\n<b>${esc(k)}</b>\n${esc(v)}`).join('')}</div>`;
+const cartaHtml = (c) => `<div class="carta-folha"><p><i>${c.nome && c.nome !== 'Convidado' ? 'Carta de ' + esc(c.nome) : 'Sua carta'}, selada em ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}</i></p>${esc(c.carta)}${Object.entries(c.respostas || {}).filter(([, v]) => v).map(([k, v]) => `\n\n<b>${esc(k)}</b>\n${esc(v)}`).join('')}</div>`;
 let mostrandoCodigo = false;
+// Quem perdeu o aparelho (ou limpou o navegador) abre a cápsula com o código de recuperação que recebeu ao selar.
+const blocoRecuperar = () => `<details class="vidro" id="cap-recuperar"><summary class="btn mini fantasma">Já selei uma cápsula e perdi o acesso</summary>
+  <form class="form" id="form-cap-recuperar"><label class="mt">Código de recuperação <input name="codigo" required maxlength="20" autocapitalize="characters" autocomplete="off"></label>
+  <button class="btn">Abrir com o código</button><p class="msg-form" role="status"></p></form><div id="cap-recuperada"></div></details>`;
+function ligarRecuperar() {
+  const f = $('#form-cap-recuperar'); if (!f) return;
+  f.onsubmit = (e) => { e.preventDefault(); enviar(f, async () => { const r = await api('/api/capsula/abrir', { method: 'POST', body: { codigo: f.codigo.value } }); $('#cap-recuperada').innerHTML = cartaHtml(r); msgForm(f, ''); confete($('#confete'), 3000); }); };
+}
 async function carregarCapsula(forcar) {
   if (mostrandoCodigo && forcar !== true) return;
   mostrandoCodigo = false;
@@ -259,6 +267,7 @@ async function carregarCapsula(forcar) {
     a.innerHTML = `<div class="vidro centro" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><p class="lead">Sua cápsula está selada.</p>
       <p class="sub">Guardada com segurança desde ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}. Ninguém, nem o aniversariante, pode lê-la antes de 1º de janeiro de 2028.</p>
       <div class="vidro contador interno"><p class="rot">Abre em</p><div class="relogio" id="rel-cap"></div></div>${c.aberta ? '<button class="btn ouro" id="abrir-cap">Abrir minha cápsula</button><div id="carta-aberta"></div>' : ''}</div>`;
+    a.insertAdjacentHTML('beforeend', blocoRecuperar()); ligarRecuperar();
     relogio($('#rel-cap'), c.abertura, defasagem, 'Sua cápsula abriu!');
     const b = $('#abrir-cap'); if (b) b.onclick = async () => { try { $('#carta-aberta').innerHTML = cartaHtml(await api('/api/capsula/abrir', { method: 'POST', body: {} })); confete($('#confete'), 4000); } catch (e) { toast(e.message); } };
     return;
@@ -270,6 +279,7 @@ async function carregarCapsula(forcar) {
       <p class="aviso-privado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>A carta é cifrada no servidor e só pode ser lida a partir de 01/01/2028, por você. O painel do aniversariante não tem acesso.</p>
       <button class="btn ouro grande">Selar minha cápsula</button><p class="msg-form" role="status"></p>
     </form></div>`;
+  a.insertAdjacentHTML('beforeend', blocoRecuperar()); ligarRecuperar();
   const f = $('#form-capsula');
   f.carta.value = localStorage.getItem('rascunho-capsula') || ''; f.carta.oninput = () => localStorage.setItem('rascunho-capsula', f.carta.value);
   f.onsubmit = (e) => { e.preventDefault(); if (!confirm('Depois de selada, a carta não pode ser editada nem lida até 2028. Selar agora?')) return;
