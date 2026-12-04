@@ -5,7 +5,7 @@ const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.
 const ABAS = { resumo: 'Resumo', convidados: 'Convidados', evento: 'Evento e textos', jantar: 'Jantar', quiz: 'Quiz', moderacao: 'Moderação', dados: 'Exportar e backup' };
 const CATS = { entradas: 'Entradas', principais: 'Pratos principais', acompanhamentos: 'Acompanhamentos', vegetarianos: 'Vegetarianos e veganos', sobremesas: 'Sobremesas', bebidas: 'Bebidas', outros: 'Outros' };
 const STATUS = { sim: 'Confirmado', talvez: 'Ainda não sei', nao: 'Não vai' };
-const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', capsula: 'Cápsula do tempo', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', easter: 'Easter eggs' };
+const RECURSOS = { rsvp: 'Confirmação de presença', jantar: 'Jantar colaborativo', quiz: 'Quiz', playlist: 'Playlist', fotos: 'Álbum de fotos', diversao: 'Seção de diversão', previsoes: 'Previsões', easter: 'Easter eggs' };
 let R = null;
 
 async function iniciar() {
@@ -34,7 +34,7 @@ function resumo(el) {
   el.innerHTML = `<div class="vidro"><p class="rot">Fase atual</p><p class="destaque">${{ antes: 'Antes da festa', durante: 'Durante a festa', depois: 'Depois da festa' }[R.fase]} ${c.fase_manual ? '(definida à mão)' : '(automática)'}</p>
     <div class="botoes">${['', 'antes', 'durante', 'depois'].map((f) => `<button class="btn mini" data-f="${f}" aria-pressed="${c.fase_manual === f}">${f || 'Automática'}</button>`).join('')}</div></div>
     <div class="numeros">${[[s.sim + s.acompanhantes, 'pessoas confirmadas (com acompanhantes)'], [s.sim, 'convidados confirmados'], [s.talvez, 'ainda não sabem'], [s.nao, 'não vão'], [s.sem_resposta, 'sem resposta'],
-      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], [s.capsulas, 'cápsulas seladas'], ]
+      [Object.values(s.pratos).reduce((a, b) => a + b, 0), 'pratos e bebidas'], [s.fotos, 'fotos'], [s.musicas, 'músicas sugeridas'], [s.quiz, 'quizzes respondidos'], ]
       .map(([n, t]) => `<div class="vidro"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
     <div class="vidro mt"><p class="rot">O que falta no jantar</p><p>${Object.entries(s.pratos).filter(([k, n]) => !n && k !== 'outros').map(([k]) => CATS[k]).join(', ') || 'Nada: todas as categorias têm contribuição.'}</p></div>`;
   $$('[data-f]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ fase_manual: b.dataset.f }); abrir('resumo'); });
@@ -158,12 +158,13 @@ async function quiz(el) {
     <label class="check mt"><input type="checkbox" id="rk" ${c.quiz_ranking_visivel === '1' ? 'checked' : ''}> Mostrar o ranking a todos desde já (quem termina o quiz já vê o ranking) e na TV</label>
     <label class="check"><input type="checkbox" id="vc" ${c.quiz_vencedor_revelado === '1' ? 'checked' : ''}> Revelar o vencedor em destaque</label>
     <div class="botoes"><button class="btn mini fantasma" id="zerar">Apagar todas as tentativas</button></div></div>
-    <div class="vidro"><h3>Ranking (${rk.ranking.length})</h3><ol class="ranking">${rk.ranking.map((p) => `<li><span>${esc(p.nome)}</span><span>${p.pontos} pts · ${(p.tempo / 1000).toFixed(1)}s</span></li>`).join('')}</ol></div>
+    <div class="vidro"><h3>Ranking (${rk.ranking.length})</h3><ol class="ranking">${rk.ranking.map((p) => `<li class="${p.fora ? 'fora' : ''}"><span>${esc(p.nome)}${p.fora ? ' <small>(fora do ranking)</small>' : ''}</span><span>${p.pontos / 10} acertos · ${(p.tempo / 1000).toFixed(0)}s</span><button class="btn mini ${p.fora ? '' : 'fantasma'}" data-fora="${p.id}" data-v="${p.fora ? 0 : 1}">${p.fora ? 'Voltar ao ranking' : 'Tirar do ranking'}</button></li>`).join('') || '<li class="vazio">Ninguém terminou ainda.</li>'}</ol></div>
     <div class="vidro"><h3>Perguntas (${ps.length})</h3><div id="lista-q">${ps.map((q) => `<div class="mod-item"><div class="t"><b>${q.ordem}. ${esc(q.texto)}</b> ${q.demo ? '<span class="demo">demonstração</span>' : ''}<br><small>${q.opcoes.map((o, i) => i === q.correta ? `<b>✓ ${esc(o)}</b>` : esc(o)).join(' · ')}</small></div><button class="btn mini" data-e="${q.id}">Editar</button><button class="btn mini fantasma" data-x="${q.id}">Excluir</button></div>`).join('')}</div></div>
     <form id="f-q" class="vidro form"><h3>Nova pergunta</h3><input type="hidden" name="id"><label>Tipo <select name="tipo"><option value="multipla">Múltipla escolha</option><option value="vf">Verdadeiro ou falso</option></select></label>
       <label>Pergunta <textarea name="texto" required rows="2"></textarea></label><label>Alternativas (uma por linha; para V/F deixe vazio) <textarea name="opcoes" rows="4"></textarea></label>
       <label>Número da alternativa certa (1 = primeira) <input type="number" name="correta" min="1" max="6" required></label><label>Ordem <input type="number" name="ordem" value="${ps.length + 1}"></label>
       <label class="check"><input type="checkbox" name="demo"> Pergunta de demonstração</label><button class="btn ouro">Salvar pergunta</button></form>`;
+  $$('[data-fora]', el).forEach((b) => b.onclick = async () => { await api('/api/admin/quiz/ranking-fora', { method: 'POST', body: { id: Number(b.dataset.fora), fora: b.dataset.v === '1' } }); abrir('quiz'); });
   $$('[data-s]', el).forEach((b) => b.onclick = async () => { await salvarConfig({ quiz_estado: b.dataset.s }); abrir('quiz'); });
   $('#rk').onchange = (e) => salvarConfig({ quiz_ranking_visivel: e.target.checked ? '1' : '0' });
   $('#vc').onchange = (e) => { if (e.target.checked && !confirm('Revelar o vencedor? Isso também encerra o quiz.')) { e.target.checked = false; return; } salvarConfig({ quiz_vencedor_revelado: e.target.checked ? '1' : '0', ...(e.target.checked ? { quiz_estado: 'encerrado' } : {}) }).then(() => abrir('quiz')); };
@@ -187,7 +188,7 @@ async function moderacao(el) {
 function dados(el) {
   el.innerHTML = `<div class="vidro"><h3>Exportar (CSV)</h3><div class="botoes">${['convidados', 'pratos', 'musicas', 'quiz', 'fotos'].map((n) => `<a class="btn" href="/api/admin/exportar/${n}">${n}</a>`).join('')}</div>
     <p class="sub mt">As fotos saem como lista; baixe cada uma na Moderação ou a pasta inteira pelo R2.</p></div>
-    <div class="vidro"><h3>Backup</h3><p class="sub">Um backup automático vai para o R2 todo dia (guardado por 60 dias). Aqui você baixa um agora. As cápsulas saem cifradas.</p>
+    <div class="vidro"><h3>Backup</h3><p class="sub">Um backup automático vai para o R2 todo dia (guardado por 60 dias). Aqui você baixa um agora.</p>
     <div class="botoes"><a class="btn ouro" href="/api/admin/backup">Baixar backup completo</a></div>
     <h3 class="mt">Restaurar</h3><p class="sub">Substitui TODOS os dados pelos do arquivo.</p><input type="file" id="arq" accept="application/json"> <button class="btn mt" id="restaurar">Restaurar</button></div>`;
   $('#restaurar').onclick = async () => { const f = $('#arq').files[0]; if (!f || prompt('Isso substitui tudo. Digite RESTAURAR.') !== 'RESTAURAR') return; try { const r = await api('/api/admin/restaurar', { method: 'POST', body: JSON.parse(await f.text()) }); toast(`Restaurado (${r.comandos} comandos).`); } catch (e) { toast(e.message); } };

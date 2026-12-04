@@ -54,7 +54,6 @@ function semConvite() {
   $('#sem-convite').hidden = false;
   if (E.cadastro_aberto) $('#form-codigo').hidden = false;
   $('#form-codigo').onsubmit = (e) => { e.preventDefault(); const f = e.target; enviar(f, async () => { await api('/api/entrar', { method: 'POST', body: { codigo: f.codigo.value, nome: f.nome.value } }); location.reload(); }); };
-  $('#form-cap-codigo').onsubmit = (e) => { e.preventDefault(); const f = e.target; enviar(f, async () => { const c = await api('/api/capsula/abrir', { method: 'POST', body: { codigo: f.codigo.value } }); $('#cap-codigo-saida').innerHTML = cartaHtml(c); }); };
 }
 
 // Atualização entre aparelhos: pergunta a versão a cada 10 s e só recarrega o que mudou.
@@ -65,7 +64,7 @@ async function sondar() {
 function carregarTudo() {
   const r = E.recursos;
   if (r.rsvp) carregarConfirmados(); if (r.jantar) carregarPratos(); if (r.quiz) carregarQuiz(); if (r.playlist) carregarMusicas();
-  if (r.capsula) carregarCapsula(); if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
+  if (r.fotos) carregarFotos(); if (r.diversao) carregarDiversao();
 }
 
 // ───── geral e fases
@@ -80,12 +79,12 @@ function pintarGeral() {
   $('#data-hero').textContent = `${fmtData(E.inicio, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${fmtData(E.inicio, { hour: '2-digit', minute: '2-digit' })}`;
   // recursos ligados e desligados pelo painel
   $$('[data-recurso]').forEach((el) => { el.hidden = !E.recursos[el.dataset.recurso]; });
-  // fases: antes = convite; durante = foco no quiz/fotos/cápsula; depois = agradecimento e memórias
+  // fases: antes = convite; durante = foco no quiz e nas fotos; depois = agradecimento e memórias
   $('#depois').hidden = f !== 'depois'; $('#inicio').hidden = f === 'depois';
   if (f !== 'antes') { $('#rsvp').hidden = true; $('#jantar').hidden = !E.recursos.jantar || f === 'depois'; }
-  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'quiz', 'local', 'jantar', 'playlist', 'capsula', 'fotos', 'diversao']
-    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'capsula', 'playlist', 'local', 'diversao', 'jantar']
-    : ['depois', 'fotos', 'quiz', 'capsula', 'playlist', 'diversao'];
+  const ordem = f === 'antes' ? ['inicio', 'rsvp', 'quiz', 'local', 'jantar', 'playlist', 'fotos', 'diversao']
+    : f === 'durante' ? ['inicio', 'quiz', 'fotos', 'playlist', 'local', 'diversao', 'jantar']
+    : ['depois', 'fotos', 'quiz', 'playlist', 'diversao'];
   const app = $('#app'); ordem.forEach((id) => app.insertBefore($('#' + id), $('.rodape')));
   if (f === 'depois') $('#local').hidden = true;
   pintarLocal(); pintarContadores();
@@ -93,9 +92,6 @@ function pintarGeral() {
 function pintarContadores() {
   pararRelogios.forEach((p) => p()); pararRelogios = [];
   pararRelogios.push(relogio($('#cont-festa .relogio'), instante(E.inicio), defasagem, 'A festa começou!'));
-  pararRelogios.push(relogio($('#cont-capsula-depois .relogio'), E.abertura_capsulas, defasagem, 'As cápsulas abriram!'));
-  $('#n-capsulas').textContent = E.capsulas;
-  $('#n-capsulas').nextSibling.textContent = E.capsulas === 1 ? ' cápsula já foi selada' : ' cápsulas já foram seladas';
   const virada = Date.parse('2027-01-01T00:00:00-03:00') - (Date.now() + defasagem);
   if (virada > 0 && virada < 864e5) { clearTimeout(pintarContadores.v); pintarContadores.v = setTimeout(() => { ceuFx.ligarFogos(true); confete($('#confete'), 5000); toast('Feliz 2027!'); setTimeout(() => ceuFx.ligarFogos(false), 60000); }, virada); }
 }
@@ -245,51 +241,6 @@ async function carregarMusicas() {
     ${s.meu ? `<button class="btn mini fantasma" data-x="${s.id}" aria-label="Excluir">✕</button>` : ''}</li>`).join('') : '<li class="vazio">Nenhuma sugestão ainda. Qual música não pode faltar?</li>';
   $$('#lista-musicas [data-v]').forEach((b) => b.onclick = async () => { await api(`/api/musicas/${b.dataset.v}/voto`, { method: 'POST' }); carregarMusicas(); });
   $$('#lista-musicas [data-x]').forEach((b) => b.onclick = async () => { if (confirm('Excluir sua sugestão?')) { await api('/api/musicas/' + b.dataset.x, { method: 'DELETE' }); carregarMusicas(); } });
-}
-
-// ───── cápsula
-const PERGUNTAS_CAP = ['Qual é o seu maior sonho para 2027?', 'O que você deseja mudar na sua vida?', 'Qual experiência quer viver?', 'Que hábito deseja desenvolver?', 'O que gostaria de dizer ao seu eu do futuro?', 'Pelo que espera estar agradecido daqui a um ano?'];
-const cartaHtml = (c) => `<div class="carta-folha"><p><i>${c.nome && c.nome !== 'Convidado' ? 'Carta de ' + esc(c.nome) : 'Sua carta'}, selada em ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}</i></p>${esc(c.carta)}${Object.entries(c.respostas || {}).filter(([, v]) => v).map(([k, v]) => `\n\n<b>${esc(k)}</b>\n${esc(v)}`).join('')}</div>`;
-let mostrandoCodigo = false;
-// Quem perdeu o aparelho (ou limpou o navegador) abre a cápsula com o código de recuperação que recebeu ao selar.
-const blocoRecuperar = () => `<details class="vidro" id="cap-recuperar"><summary class="btn mini fantasma">Já selei uma cápsula e perdi o acesso</summary>
-  <form class="form" id="form-cap-recuperar"><label class="mt">Código de recuperação <input name="codigo" required maxlength="20" autocapitalize="characters" autocomplete="off"></label>
-  <button class="btn">Abrir com o código</button><p class="msg-form" role="status"></p></form><div id="cap-recuperada"></div></details>`;
-function ligarRecuperar() {
-  const f = $('#form-cap-recuperar'); if (!f) return;
-  f.onsubmit = (e) => { e.preventDefault(); enviar(f, async () => { const r = await api('/api/capsula/abrir', { method: 'POST', body: { codigo: f.codigo.value } }); $('#cap-recuperada').innerHTML = cartaHtml(r); msgForm(f, ''); confete($('#confete'), 3000); }); };
-}
-async function carregarCapsula(forcar) {
-  if (mostrandoCodigo && forcar !== true) return;
-  mostrandoCodigo = false;
-  const c = await api('/api/capsula'); const a = $('#capsula-area');
-  if (c.selada) {
-    a.innerHTML = `<div class="vidro centro" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><p class="lead">Sua cápsula está selada.</p>
-      <p class="sub">Guardada com segurança desde ${new Date(c.selada_em + 'Z').toLocaleDateString('pt-BR')}. Ninguém, nem o aniversariante, pode lê-la antes de 1º de janeiro de 2028.</p>
-      <div class="vidro contador interno"><p class="rot">Abre em</p><div class="relogio" id="rel-cap"></div></div>${c.aberta ? '<button class="btn ouro" id="abrir-cap">Abrir minha cápsula</button><div id="carta-aberta"></div>' : ''}</div>`;
-    a.insertAdjacentHTML('beforeend', blocoRecuperar()); ligarRecuperar();
-    relogio($('#rel-cap'), c.abertura, defasagem, 'Sua cápsula abriu!');
-    const b = $('#abrir-cap'); if (b) b.onclick = async () => { try { $('#carta-aberta').innerHTML = cartaHtml(await api('/api/capsula/abrir', { method: 'POST', body: {} })); confete($('#confete'), 4000); } catch (e) { toast(e.message); } };
-    return;
-  }
-  a.innerHTML = `<div class="vidro"><p class="capsula-intro">Imagine quem você será daqui a um ano. O que deseja conquistar? O que quer deixar para trás? O que espera que aconteça na sua vida em 2027?</p>
-    <form id="form-capsula" class="form">
-      <label>Querido eu de 2028... <textarea name="carta" required maxlength="12000" rows="8" placeholder="Escreva com calma. Só você vai ler, daqui a um ano."></textarea></label>
-      <div class="inspira"><p class="rot">Perguntas para inspirar (opcionais)</p>${PERGUNTAS_CAP.map((p, i) => `<details><summary>${p}</summary><textarea name="p${i}" maxlength="1500" rows="2" aria-label="${p}"></textarea></details>`).join('')}</div>
-      <p class="aviso-privado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>A carta é cifrada no servidor e só pode ser lida a partir de 01/01/2028, por você. O painel do aniversariante não tem acesso.</p>
-      <button class="btn ouro grande">Selar minha cápsula</button><p class="msg-form" role="status"></p>
-    </form></div>`;
-  a.insertAdjacentHTML('beforeend', blocoRecuperar()); ligarRecuperar();
-  const f = $('#form-capsula');
-  f.carta.value = localStorage.getItem('rascunho-capsula') || ''; f.carta.oninput = () => localStorage.setItem('rascunho-capsula', f.carta.value);
-  f.onsubmit = (e) => { e.preventDefault(); if (!confirm('Depois de selada, a carta não pode ser editada nem lida até 2028. Selar agora?')) return;
-    enviar(f, async () => {
-      const r = await api('/api/capsula', { method: 'POST', body: { carta: f.carta.value, respostas: Object.fromEntries(PERGUNTAS_CAP.map((p, i) => [p, f['p' + i].value])) } });
-      localStorage.removeItem('rascunho-capsula');
-      a.innerHTML = `<div class="vidro centro selando" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><p class="lead">Selando sua cápsula...</p></div>`;
-      mostrandoCodigo = true; setTimeout(() => { a.innerHTML = `<div class="vidro centro" style="margin:0 auto"><div class="cofre" aria-hidden="true"><svg viewBox="0 0 120 120" class="selo-svg"><circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="2 4"/><text x="60" y="56" text-anchor="middle" font-size="13" letter-spacing="3" fill="currentColor">ABRE EM</text><text x="60" y="78" text-anchor="middle" font-size="22" fill="currentColor" font-style="italic">2028</text></svg></div><h3 class="dourado">Cápsula selada!</h3><p>Sua carta foi armazenada com segurança e abre em <b>1º de janeiro de 2028</b>.</p><p class="sub">Guarde este código de recuperação. Com ele você abre a carta mesmo se perder este aparelho:</p><p class="codigo">${esc(r.codigo)}</p><button class="btn" id="ok-cap">Já guardei</button></div>`;
-        confete($('#confete'), 3000); ceuFx.explodir(); $('#ok-cap').onclick = () => carregarCapsula(true); }, calmo ? 0 : 2500);
-    }); };
 }
 
 // ───── fotos

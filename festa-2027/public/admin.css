@@ -20,3 +20,5 @@ th { color: var(--suave); font-weight: 500; font-size: .75rem; text-transform: u
 
 .ok-envio { color: #7fdca0; } .falta-envio { color: #ffd38a; }
 .fila-item.feito { opacity: 1; } .fila-item.feito b { opacity: .85; }
+
+.ranking li { align-items: center; gap: 8px; } .ranking li.fora { opacity: .55; } .ranking li button { flex: none; }

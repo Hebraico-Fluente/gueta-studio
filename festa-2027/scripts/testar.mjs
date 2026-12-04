@@ -116,6 +116,15 @@ await bia('POST', '/api/quiz/iniciar');
 for (const id of ids) { const errada = (certas[id] + 1) % 2 === certas[id] ? 0 : (certas[id] === 0 ? 1 : 0); const r = await bia('POST', '/api/quiz/responder', { id, resposta: errada }); if (r.j.correta !== false) ok(false, 'Bia deveria errar'); }
 const rk = (await adm('GET', '/api/quiz/ranking')).j.ranking;
 ok(rk[0].nome === 'Ana Teste' && rk[0].pontos === ids.length * 10 && rk.find((x) => x.nome === 'Bia Teste').pontos === 0, 'ranking ordenado por acertos, com desempate pelo tempo');
+// Tirar alguém do ranking (a pessoa continua jogando, só não aparece na lista)
+const idBia = (await adm('GET', '/api/admin/resumo')).j.convidados.find((g) => g.nome === 'Bia Teste').id;
+ok((await bia('POST', '/api/admin/quiz/ranking-fora', { id: idBia, fora: true })).s === 401, 'convidado não tira ninguém do ranking');
+ok((await adm('POST', '/api/admin/quiz/ranking-fora', { id: idBia, fora: true })).s === 200, 'painel tira alguém do ranking');
+ok(!(await ana('GET', '/api/quiz/ranking')).j.ranking.some((x) => x.nome === 'Bia Teste' && true) && !JSON.stringify((await ana('GET', '/api/quiz/ranking')).j).includes('"id"'), 'o convidado não vê quem foi tirado, nem códigos internos');
+ok((await adm('GET', '/api/quiz/ranking')).j.ranking.find((x) => x.nome === 'Bia Teste')?.fora === true, 'o painel continua vendo, com a marca "fora do ranking"');
+ok((await adm('POST', '/api/tv-nada')).s === 404, 'rota inexistente segue 404');
+await adm('POST', '/api/admin/quiz/ranking-fora', { id: idBia, fora: false });
+ok((await ana('GET', '/api/quiz/ranking')).j.ranking.some((x) => x.nome === 'Bia Teste'), 'voltar ao ranking funciona');
 await adm('PUT', '/api/admin/config', { quiz_vencedor_revelado: '1', quiz_estado: 'encerrado' });
 ok((await bia('GET', '/api/quiz/ranking')).j.vencedor_revelado === true, 'vencedor revelado pelo painel');
 // Playlist
@@ -125,15 +134,6 @@ ok((await bia('POST', '/api/musicas', { titulo: 'A', artista: 'B', link: 'https:
 const mu = (await bia('GET', '/api/musicas')).j[0];
 await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`); await bia('POST', `/api/musicas/${mu.id}/voto`);
 ok((await bia('GET', '/api/musicas')).j[0].votos === 1, 'voto é um por pessoa (alterna)');
-// Cápsula
-const cap = await ana('POST', '/api/capsula', { carta: 'Querida eu de 2028', respostas: { 'Sonho?': 'Viajar' } });
-ok(cap.s === 200 && /^[A-Z0-9-]{14}$/.test(cap.j.codigo), 'cápsula selada com código de recuperação');
-ok((await ana('POST', '/api/capsula', { carta: 'outra' })).s === 409, 'cápsula não é selada duas vezes');
-ok((await ana('POST', '/api/capsula/abrir', {})).s === 423, 'dona não abre antes de 2028');
-ok((await anon('POST', '/api/capsula/abrir', { codigo: cap.j.codigo })).s === 423, 'código não abre antes de 2028');
-const bk = await adm('GET', '/api/admin/backup');
-ok(!JSON.stringify(bk.j).includes('Querida eu de 2028'), 'backup e painel não contêm a carta em claro');
-ok((await anon('GET', '/api/estado')).j.capsulas >= 1, 'contador público de cápsulas');
 // Calendário
 const ics = await anon('GET', '/api/evento.ics');
 ok(ics.s === 200 && ics.j.includes('DTSTART;TZID=America/Sao_Paulo:20261231T190000') && ics.j.includes('DTEND;TZID=America/Sao_Paulo:20270101T050000'), 'ics com fuso e virada de ano');

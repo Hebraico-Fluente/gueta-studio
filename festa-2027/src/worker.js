@@ -3,9 +3,6 @@
 // O administrador entra com senha (segredo ADMIN_PASSWORD). Nenhum segredo vai ao navegador.
 
 const TZ_OFFSET = '-03:00'; // America/Sao_Paulo, sem horário de verão desde 2019
-const ABERTURA_REAL = Date.parse('2028-01-01T00:00:00-03:00');
-// Só para testar em `wrangler dev`: AMBIENTE=local e ABERTURA_TESTE=<ms>. Em produção vale sempre a data real.
-let ABERTURA_CAPSULAS = ABERTURA_REAL;
 const MAX_FOTO = 6 * 1024 * 1024;
 const CATEGORIAS = ['entradas', 'principais', 'acompanhamentos', 'vegetarianos', 'sobremesas', 'bebidas', 'outros'];
 const ENQUETES = { 'primeiro-a-dancar': null, 'musica-da-virada': null };
@@ -31,7 +28,7 @@ const PADRAO = {
   quiz_estado: 'fechado',     // fechado | aberto | encerrado
   quiz_ranking_visivel: '0',
   quiz_vencedor_revelado: '0',
-  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, capsula: 1, fotos: 1, diversao: 1, previsoes: 1, easter: 1 }),
+  recursos: JSON.stringify({ rsvp: 1, jantar: 1, quiz: 1, playlist: 1, fotos: 1, diversao: 1, previsoes: 1, easter: 1 }),
 };
 
 // ───────────────────────── utilidades
@@ -123,12 +120,6 @@ async function exigirAdmin(req, env) { if (!(await ehAdmin(req, env))) throw new
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// ───────────────────────── cápsula (AES-GCM, chave derivada do segredo CAPSULE_KEY)
-async function chaveCapsula(env) {
-  if (!env.CAPSULE_KEY) throw new Erro(503, 'A cápsula ainda não foi configurada.');
-  const base = await crypto.subtle.importKey('raw', enc.encode(env.CAPSULE_KEY), 'HKDF', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('capsula-2028'), info: enc.encode('v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
 
 // ───────────────────────── fotos
 function tipoImagem(b) {
@@ -206,12 +197,11 @@ rota('POST', '/api/sair', async () => json({ ok: true }, 200, { 'Set-Cookie': co
 rota('GET', '/api/estado', async (req, env) => {
   const c = await config(env); const g = await convidado(req, env); const adm = await ehAdmin(req, env);
   const conf = await env.DB.prepare("SELECT count(*) n, sum(CASE WHEN acompanhante IS NOT NULL AND acompanhante <> '' THEN 1 ELSE 0 END) a FROM convidados WHERE status = 'sim'").first();
-  const caps = await env.DB.prepare('SELECT count(*) n FROM capsulas').first();
   const v = await env.DB.prepare('SELECT versao FROM mudancas WHERE id = 1').first();
   const publico = {
     aniversariante: c.aniversariante, foto: c.foto, idade: c.idade, inicio: c.inicio, fim: c.fim, boas_vindas: c.boas_vindas,
-    recursos: c.recursos, fase: fase(c), agora: Date.now(), abertura_capsulas: ABERTURA_CAPSULAS, versao: v.versao,
-    cadastro_aberto: !!c.codigo_aberto, acesso_aberto: c.acesso_aberto === '1', confirmados: (conf.n || 0) + (conf.a || 0), capsulas: caps.n,
+    recursos: c.recursos, fase: fase(c), agora: Date.now(), versao: v.versao,
+    cadastro_aberto: !!c.codigo_aberto, acesso_aberto: c.acesso_aberto === '1', confirmados: (conf.n || 0) + (conf.a || 0),
     quiz: { estado: c.quiz_estado, ranking: c.quiz_ranking_visivel === '1', vencedor: c.quiz_vencedor_revelado === '1', brinde: c.brinde_quiz },
   };
   if (!g && !adm) return json({ ...publico, convidado: null });
@@ -333,10 +323,11 @@ rota('POST', '/api/quiz/responder', async (req, env) => {
   if (fim) await mudou(env);
   return json({ ok: true, correta: acertou, certa: q.correta, pontos, fim, total: results.length });
 });
-async function ranking(env) {
-  const { results } = await env.DB.prepare(`SELECT c.nome, t.pontos, (t.fim_ms - t.inicio_ms) tempo FROM tentativas t JOIN convidados c ON c.id = t.convidado_id
-    WHERE t.fim_ms IS NOT NULL ORDER BY t.pontos DESC, tempo ASC, t.fim_ms ASC LIMIT 50`).all();
-  return results;
+// Quem está em `fora_ranking` não aparece para os convidados nem na TV; o painel (todos = true) vê todos, com a marca.
+async function ranking(env, todos = false) {
+  const { results } = await env.DB.prepare(`SELECT c.id, c.nome, t.pontos, (t.fim_ms - t.inicio_ms) tempo, (f.convidado_id IS NOT NULL) fora FROM tentativas t JOIN convidados c ON c.id = t.convidado_id
+    LEFT JOIN fora_ranking f ON f.convidado_id = t.convidado_id WHERE t.fim_ms IS NOT NULL ${todos ? '' : 'AND f.convidado_id IS NULL'} ORDER BY t.pontos DESC, tempo ASC, t.fim_ms ASC LIMIT 50`).all();
+  return todos ? results.map((r) => ({ ...r, fora: !!r.fora })) : results.map(({ id, fora, ...resto }) => resto);
 }
 // O ranking aparece para quem já terminou o quiz; o painel pode liberar antes para todos.
 rota('GET', '/api/quiz/ranking', async (req, env) => {
@@ -344,7 +335,7 @@ rota('GET', '/api/quiz/ranking', async (req, env) => {
   const c = await config(env);
   const terminou = g ? !!(await env.DB.prepare('SELECT 1 FROM tentativas WHERE convidado_id=? AND fim_ms IS NOT NULL').bind(g.id).first()) : false;
   if (!adm && !terminou && c.quiz_ranking_visivel !== '1' && c.quiz_vencedor_revelado !== '1') return json({ visivel: false });
-  return json({ visivel: true, vencedor_revelado: c.quiz_vencedor_revelado === '1', ranking: await ranking(env) });
+  return json({ visivel: true, vencedor_revelado: c.quiz_vencedor_revelado === '1', ranking: await ranking(env, adm) });
 });
 
 // Playlist
@@ -374,37 +365,6 @@ rota('DELETE', '/api/musicas/:id', async (req, env, p) => {
   const r = adm ? await env.DB.prepare('DELETE FROM musicas WHERE id=?').bind(Number(p.id)).run() : await env.DB.prepare('DELETE FROM musicas WHERE id=? AND convidado_id=?').bind(Number(p.id), g.id).run();
   if (!r.meta.changes) throw new Erro(403, 'Só quem sugeriu pode excluir.');
   await env.DB.prepare('DELETE FROM votos_musica WHERE musica_id=?').bind(Number(p.id)).run(); await mudou(env); return json({ ok: true });
-});
-
-// Cápsula do tempo
-rota('GET', '/api/capsula', async (req, env) => {
-  const g = await exigirConvidado(req, env);
-  const cap = await env.DB.prepare('SELECT selada_em FROM capsulas WHERE convidado_id=?').bind(g.id).first();
-  return json({ selada: !!cap, selada_em: cap?.selada_em, abertura: ABERTURA_CAPSULAS, aberta: Date.now() >= ABERTURA_CAPSULAS });
-});
-rota('POST', '/api/capsula', async (req, env) => {
-  const g = await exigirConvidado(req, env); if (g.papel !== 'convidado') throw new Erro(403, 'Somente convidados.');
-  await freio(env, 'cap:' + g.id, 5, 3600);
-  const b = await req.json(); const carta = texto(b.carta, 12000, true);
-  const respostas = Object.fromEntries(Object.entries(b.respostas || {}).slice(0, 10).map(([k, v]) => [texto(k, 120), texto(v, 1500)]));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const cifra = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('capsula:' + g.id) }, await chaveCapsula(env), enc.encode(JSON.stringify({ carta, respostas, nome: g.nome })));
-  const codigo = aleatorio(9).toUpperCase().replace(/[^A-Z0-9]/g, 'X').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-');
-  const r = await env.DB.prepare('INSERT OR IGNORE INTO capsulas (convidado_id, cifra, iv, recuperacao_hash) VALUES (?,?,?,?)')
-    .bind(g.id, b64u(cifra), b64u(iv), await sha256('rec:' + codigo)).run();
-  if (!r.meta.changes) throw new Erro(409, 'Sua cápsula já está selada.');
-  await mudou(env); return json({ ok: true, codigo });
-});
-// Ler a cápsula: só a partir de 01/01/2028, com o cookie do dono ou com o código de recuperação.
-rota('POST', '/api/capsula/abrir', async (req, env) => {
-  await freio(env, 'abrir:' + ip(req), 10, 3600);
-  if (Date.now() < ABERTURA_CAPSULAS) throw new Erro(423, 'A cápsula só abre em 1º de janeiro de 2028.');
-  const b = await req.json().catch(() => ({})); let cap;
-  if (b.codigo) cap = await env.DB.prepare('SELECT * FROM capsulas WHERE recuperacao_hash=?').bind(await sha256('rec:' + String(b.codigo).trim().toUpperCase())).first();
-  else { const g = await exigirConvidado(req, env); cap = await env.DB.prepare('SELECT * FROM capsulas WHERE convidado_id=?').bind(g.id).first(); }
-  if (!cap) throw new Erro(404, 'Cápsula não encontrada.');
-  const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64u(cap.iv), additionalData: enc.encode('capsula:' + cap.convidado_id) }, await chaveCapsula(env), deB64u(cap.cifra));
-  return json({ ...JSON.parse(new TextDecoder().decode(claro)), selada_em: cap.selada_em });
 });
 
 // Fotos da festa (liberadas a partir do dia do evento)
@@ -504,7 +464,7 @@ rota('GET', '/api/admin/resumo', async (req, env) => {
       acompanhantes: convidados.filter((g) => g.status === 'sim' && g.acompanhante).length,
       pratos: Object.fromEntries(CATEGORIAS.map((k) => [k, pratos.find((p) => p.categoria === k)?.n || 0])),
       fotos: (await q('SELECT count(*) n FROM fotos')).n,
-      musicas: (await q('SELECT count(*) n FROM musicas')).n, capsulas: (await q('SELECT count(*) n FROM capsulas')).n,
+      musicas: (await q('SELECT count(*) n FROM musicas')).n,
       quiz: (await q('SELECT count(*) n FROM tentativas WHERE fim_ms IS NOT NULL')).n,
       brindes: (await q('SELECT count(*) n FROM brindes')).n,
     },
@@ -582,6 +542,13 @@ async function dadosPergunta(b) {
 rota('POST', '/api/admin/perguntas', async (req, env) => { await exigirAdmin(req, env); const d = await dadosPergunta(await req.json()); await env.DB.prepare('INSERT INTO perguntas (ordem, tipo, texto, opcoes, correta, demo) VALUES (?,?,?,?,?,?)').bind(d.ordem, d.tipo, d.texto, d.opcoes, d.correta, d.demo).run(); return json({ ok: true }); });
 rota('PUT', '/api/admin/perguntas/:id', async (req, env, p) => { await exigirAdmin(req, env); const d = await dadosPergunta(await req.json()); await env.DB.prepare('UPDATE perguntas SET ordem=?, tipo=?, texto=?, opcoes=?, correta=?, demo=? WHERE id=?').bind(d.ordem, d.tipo, d.texto, d.opcoes, d.correta, d.demo, Number(p.id)).run(); return json({ ok: true }); });
 rota('DELETE', '/api/admin/perguntas/:id', async (req, env, p) => { await exigirAdmin(req, env); await env.DB.prepare('DELETE FROM perguntas WHERE id=?').bind(Number(p.id)).run(); return json({ ok: true }); });
+rota('POST', '/api/admin/quiz/ranking-fora', async (req, env) => {
+  await exigirAdmin(req, env); const { id, fora } = await req.json(); const n = Number(id);
+  if (!(await env.DB.prepare('SELECT 1 FROM convidados WHERE id=?').bind(n).first())) throw new Erro(404, 'Convidado não encontrado.');
+  if (fora) await env.DB.prepare('INSERT OR IGNORE INTO fora_ranking (convidado_id) VALUES (?)').bind(n).run();
+  else await env.DB.prepare('DELETE FROM fora_ranking WHERE convidado_id=?').bind(n).run();
+  await mudou(env); return json({ ok: true });
+});
 rota('POST', '/api/admin/quiz/zerar', async (req, env) => { await exigirAdmin(req, env); await env.DB.prepare('DELETE FROM tentativas').run(); await mudou(env); return json({ ok: true }); });
 rota('GET', '/api/admin/moderacao', async (req, env) => {
   await exigirAdmin(req, env);
@@ -614,7 +581,7 @@ rota('GET', '/api/admin/foto-original/:id', async (req, env, p) => {
   return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'image/jpeg', 'Content-Disposition': `attachment; filename="foto-${p.id}.jpg"` } });
 });
 async function backup(env) {
-  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'envios', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
+  const tabelas = ['config', 'convidados', 'pratos', 'perguntas', 'tentativas', 'musicas', 'votos_musica', 'mensagens', 'reacoes', 'capsulas', 'envios', 'fora_ranking', 'fotos', 'curtidas_foto', 'enquetes_votos', 'brindes'];
   const dados = { gerado_em: new Date().toISOString(), versao: 1 };
   for (const t of tabelas) dados[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
   return dados; // as cápsulas saem cifradas: o backup não revela o conteúdo
@@ -647,7 +614,6 @@ async function agendada(env) {
 // ───────────────────────── entrada
 export default {
   async fetch(req, env, ctx) {
-    ABERTURA_CAPSULAS = env.AMBIENTE === 'local' && env.ABERTURA_TESTE ? Number(env.ABERTURA_TESTE) : ABERTURA_REAL;
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/api/')) {

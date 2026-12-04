@@ -11,7 +11,7 @@ Convite interativo, central da festa e álbum de memórias. Worker da Cloudflare
 
 ## Segurança e privacidade
 - Pontuação do quiz calculada só no servidor; gabarito nunca vai ao navegador antes de "revelar vencedor"; uma tentativa por convidado; desempate pelo tempo.
-- Cápsulas cifradas (AES-GCM, chave derivada de `CAPSULE_KEY`). O servidor recusa a leitura antes de 01/01/2028 00:00 (Brasília). O painel e o backup só veem o texto cifrado. Recuperação: o mesmo aparelho, ou o código de recuperação mostrado ao selar (sem e-mail).
+- A cápsula do tempo foi retirada do site (a tabela `capsulas` e a chave `CAPSULE_KEY` continuam no projeto, para não perder cartas que alguém já tenha selado).
 - Recusas, restrições, observações e mensagens privadas só aparecem no painel. Mural de confirmados só com consentimento.
 - Freio por IP/convidado em todas as escritas; escrita só da própria origem; envio duplicado recusado; imagens conferidas pelos bytes e reduzidas no aparelho antes do envio; fotos servidas só a quem tem convite.
 - `noindex` em cabeçalho, meta e `robots.txt`; CSP estrita; nenhum segredo no front-end.
@@ -29,12 +29,11 @@ npx wrangler d1 execute festa-2027 --remote --file=schema.sql
 npx wrangler d1 execute festa-2027 --remote --file=seed.sql   # perguntas de DEMONSTRAÇÃO
 npx wrangler secret put ADMIN_PASSWORD     # senha forte
 npx wrangler secret put SESSION_SECRET     # 32+ caracteres aleatórios
-npx wrangler secret put CAPSULE_KEY        # 32+ caracteres aleatórios. GUARDE: sem ela as cápsulas não abrem
 npx wrangler deploy
 ```
 Depois: no painel, preencha nome, foto, datas, endereço, `Endereço público do site` (`https://festa.guetastudio.com.br`), playlist do Spotify, troque as perguntas de demonstração e, se quiser, gere links individuais.
 
-Gere segredos com `openssl rand -base64 32`. Guarde `CAPSULE_KEY` num gerenciador de senhas: trocá-la torna as cápsulas ilegíveis.
+Gere segredos com `openssl rand -base64 32`.
 
 ## Testes
 ```sh
